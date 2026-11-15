@@ -10,14 +10,21 @@
   },
   "dependencies": {
     "@notionhq/client": "^5.31.1",
+    "@schedule-x/calendar": "^4.9.1",
+    "@schedule-x/events-service": "^4.9.1",
+    "@schedule-x/react": "^4.1.0",
+    "@schedule-x/theme-default": "^4.9.1",
     "@supabase/supabase-js": "^2.119.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "dotenv": "^18.0.10",
+    "google-auth-library": "^11.3.4",
+    "googleapis": "^190.0.0",
     "lucide-react": "^1.73.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "temporal-polyfill": "^1.0.8",
     "uuid": "^14.0.3"
   },
   "devDependencies": {
