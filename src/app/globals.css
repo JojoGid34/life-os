@@ -1,26 +1,42 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-orbit-bg: #0B0D12;
+  --color-orbit-surface: #12151E;
+  --color-orbit-border: #222634;
+  --color-orbit-row: #181C26;
+  --color-orbit-row-border: #262B3A;
+  
+  --color-cat-tests: #F43F5E;
+  --color-cat-assignments: #F59E0B;
+  --color-cat-comps: #10B981;
+  --color-cat-trainings: #3B82F6;
+  --color-cat-clubs: #A855F7;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background-color: var(--color-orbit-bg);
+    color: #f3f4f6;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Custom Scrollbar untuk Dark Mode */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #222634;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #333A4E;
+}
+
+.font-mono {
+  font-family: var(--font-jetbrains), monospace;
 }
