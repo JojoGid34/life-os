@@ -6,6 +6,7 @@ import { db } from '@/lib/db';
 import { syncFromCloud } from '@/lib/sync';
 import { Search, Plus, Check, Clock, Calendar as CalendarIcon, MoreHorizontal, Command, LayoutDashboard, KanbanSquare, FileText, Calendar as CalendarNav, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
+import AddEventModal from '@/components/AddEventModal';
 
 const categories = ['All', 'Tests', 'Assignments', 'Clubs', 'Comps', 'Trainings'];
 
@@ -31,7 +32,7 @@ const getStatusStyle = (status: string) => {
 export default function Dashboard() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [isSyncing, setIsSyncing] = useState(false);
-  
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [currentDate, setCurrentDate] = useState<Date | null>(null);
   // TARIK DATA ASLI DARI DEXIE
@@ -110,7 +111,7 @@ export default function Dashboard() {
                 <h2 className="text-lg font-semibold text-white">Upcoming Schedule</h2>
                 <span className="bg-[#181C26] border border-[#262B3A] text-gray-400 text-xs px-2 py-1 rounded-md font-mono">{events.length} events</span>
               </div>
-              <button className="bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-colors"><Plus className="w-4 h-4" /> Add new</button>
+              <button onClick={() => setIsModalOpen(true)} className="bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-colors cursor-pointer"><Plus className="w-4 h-4" /> Add new</button>
             </div>
             <div className="space-y-3 flex-1 overflow-y-auto pr-2 custom-scrollbar">
               {events.length === 0 ? (
@@ -152,7 +153,7 @@ export default function Dashboard() {
                 </div>
               </div>
             </div>
-            <button className="bg-transparent border border-[#262B3A] hover:bg-[#181C26] text-gray-300 text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-colors"><Plus className="w-4 h-4" /> Add task</button>
+            <button onClick={() => setIsModalOpen(true)} className="bg-transparent border border-[#262B3A] hover:bg-[#181C26] text-gray-300 text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-colors cursor-pointer"><Plus className="w-4 h-4" /> Add task</button>
           </div>
           <div className="w-full">
             <div className="grid grid-cols-12 gap-4 px-3 py-2 text-[10px] font-bold text-gray-500 tracking-wider font-mono border-b border-[#222634] mb-2">
@@ -241,7 +242,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <button className="fixed bottom-20 right-5 w-14 h-14 bg-purple-500 rounded-full flex items-center justify-center text-white shadow-[0_4px_20px_rgba(168,85,247,0.5)] z-40 active:scale-95 transition-transform"><Plus className="w-6 h-6" /></button>
+        <button onClick={() => setIsModalOpen(true)} className="fixed bottom-20 right-5 w-14 h-14 bg-purple-500 rounded-full flex items-center justify-center text-white shadow-[0_4px_20px_rgba(168,85,247,0.5)] z-40 active:scale-95 transition-transform cursor-pointer"><Plus className="w-6 h-6" /></button>
       </div>
 
       {/* BOTTOM NAV */}
@@ -263,6 +264,8 @@ export default function Dashboard() {
           </Link>
         </div>
       </div>
+
+      <AddEventModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
     </>
   );
 }

@@ -1,4 +1,5 @@
 'use client';
+import AddEventModal from '@/components/AddEventModal';
 
 import { useState, useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -39,6 +40,7 @@ const calculateHeight = (startStr: string, endStr?: string | null) => {
 export default function CalendarPage() {
   const [view, setView] = useState('Weekly View');
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
 
   // State untuk menampung tanggal (mencegah error Hydration Next.js)
@@ -137,7 +139,7 @@ export default function CalendarPage() {
                 </div>
               </div>
               <div className="flex items-center gap-4">
-                <button className="bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-colors"><Plus className="w-4 h-4" /> Add Event</button>
+                <button onClick={() => setIsModalOpen(true)} className="bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-colors cursor-pointer"><Plus className="w-4 h-4" /> Add Event</button>
               </div>
             </div>
 
@@ -346,6 +348,8 @@ export default function CalendarPage() {
           </Link>
         </div>
       </div>
+
+      <AddEventModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
     </>
   );
 }
