@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
 import { syncFromCloud } from '@/lib/sync';
@@ -53,25 +53,30 @@ export default function Dashboard() {
   }, []);
 
   // 🛠️ PERBAIKAN 1: Ambil 4 event terdekat (validasi tanggal)
-  const now = new Date();
-  now.setHours(0, 0, 0, 0); // Set ke jam 00:00 hari ini
 
-  const events = items
-    .filter(i => {
-      if (!i.start_time || isNaN(new Date(i.start_time).getTime())) return false;
-      
-      // Cek apakah tanggal event >= hari ini
-      const eventDate = new Date(i.start_time);
-      const isUpcoming = eventDate >= now;
-      
-      // Cek apakah statusnya belum selesai
-      const s = i.status?.toLowerCase() || '';
-      const isNotDone = !s.includes('done') && !s.includes('selesai') && !s.includes('cancel');
-      
-      return isUpcoming && isNotDone;
-    })
-    .sort((a, b) => new Date(a.start_time!).getTime() - new Date(b.start_time!).getTime())
-    .slice(0, 4);
+  const events = useMemo(() => {
+    if (!currentDate) return []; // Jangan hitung apa-apa saat di server
+    
+    const now = new Date(currentDate);
+    now.setHours(0, 0, 0, 0); // Set ke jam 00:00 hari ini
+
+    return items
+      .filter(i => {
+        if (!i.start_time || isNaN(new Date(i.start_time).getTime())) return false;
+        
+        // Cek apakah tanggal event >= hari ini
+        const eventDate = new Date(i.start_time);
+        const isUpcoming = eventDate >= now;
+        
+        // Cek apakah statusnya belum selesai
+        const s = i.status?.toLowerCase() || '';
+        const isNotDone = !s.includes('done') && !s.includes('selesai') && !s.includes('cancel');
+        
+        return isUpcoming && isNotDone;
+      })
+      .sort((a, b) => new Date(a.start_time!).getTime() - new Date(b.start_time!).getTime())
+      .slice(0, 4);
+  }, [items, currentDate]);
     
   // 🛠️ PERBAIKAN 2: Ambil task yang belum selesai, buang yang kosong, urutkan dari yang terbaru
   const tasks = items
