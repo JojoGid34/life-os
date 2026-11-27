@@ -3,21 +3,20 @@ import { OAuth2Client } from 'google-auth-library';
 
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get('code');
-  if (!code) return NextResponse.redirect('http://localhost:3000/settings?error=no_code');
+  const url = new URL(req.url);
+  const origin = url.origin; // Otomatis mendeteksi localhost atau link Vercel
+
+  if (!code) return NextResponse.redirect(`${origin}/settings?error=no_code`);
 
   const oauth2Client = new OAuth2Client(
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
-    'http://localhost:3000/api/auth/callback/google'
+    `${origin}/api/auth/callback/google` // Pakai URL dinamis
   );
 
   try {
-    // Tukar kode dari Google menjadi Token Akses
     const { tokens } = await oauth2Client.getToken(code);
-    
-    // SEMENTARA: Kita simpan tokennya di cookie (untuk testing)
-    // Nanti di production, token ini harus disimpan di Database dengan aman
-    const response = NextResponse.redirect('http://localhost:3000/?success=true');
+    const response = NextResponse.redirect(`${origin}/?success=true`);
     
     response.cookies.set('gcal_access_token', tokens.access_token || '', { httpOnly: true, maxAge: 3600 });
     if (tokens.refresh_token) {
@@ -27,6 +26,6 @@ export async function GET(req: NextRequest) {
     return response;
   } catch (error) {
     console.error("Error OAuth Callback:", error);
-    return NextResponse.redirect('http://localhost:3000/settings?error=auth_failed');
+    return NextResponse.redirect(`${origin}/settings?error=auth_failed`);
   }
 }

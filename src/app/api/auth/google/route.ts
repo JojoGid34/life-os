@@ -1,16 +1,18 @@
 import { NextResponse } from 'next/server';
 import { OAuth2Client } from 'google-auth-library';
 
-export async function GET() {
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const origin = url.origin; // Otomatis mendeteksi localhost atau link Vercel
+
   const oauth2Client = new OAuth2Client(
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
-    'http://localhost:3000/api/auth/callback/google'
+    `${origin}/api/auth/callback/google` // Pakai URL dinamis
   );
 
-  // Minta izin untuk baca/tulis calendar
   const authorizeUrl = oauth2Client.generateAuthUrl({
-    access_type: 'offline', // Supaya dapat refresh token (biar ga login terus)
+    access_type: 'offline', 
     scope: ['https://www.googleapis.com/auth/calendar'],
     prompt: 'consent'
   });
