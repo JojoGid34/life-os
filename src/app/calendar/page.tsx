@@ -1,13 +1,13 @@
 'use client';
-import AddEventModal from '@/components/AddEventModal';
 
 import { useState, useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
 import { syncFromCloud } from '@/lib/sync';
-import { ChevronLeft, ChevronRight, Plus, Clock, MapPin, Edit3, X, CheckCircle2, Calendar as CalendarNav, LayoutDashboard, KanbanSquare, FileText } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Clock, MapPin, X, Calendar as CalendarNav, LayoutDashboard, KanbanSquare, FileText } from 'lucide-react';
 import Link from 'next/link';
 import Sidebar from '@/components/layout/Sidebar';
+import AddEventModal from '@/components/AddEventModal';
 
 const getBlockStyle = (cat: string) => {
   switch (cat) {
@@ -24,15 +24,18 @@ const GRID_START_HOUR = 7;
 const PIXELS_PER_HOUR = 80; 
 
 const calculateTop = (dateStr: string) => {
+  if (!dateStr) return 0;
   const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return 0;
   const hours = d.getHours() + (d.getMinutes() / 60);
   return (hours - GRID_START_HOUR) * PIXELS_PER_HOUR;
 };
 
 const calculateHeight = (startStr: string, endStr?: string | null) => {
-  if (!endStr) return PIXELS_PER_HOUR; 
+  if (!startStr || !endStr) return PIXELS_PER_HOUR;
   const start = new Date(startStr).getTime();
   const end = new Date(endStr).getTime();
+  if (isNaN(start) || isNaN(end)) return PIXELS_PER_HOUR;
   const diffHours = (end - start) / (1000 * 60 * 60);
   return Math.max(diffHours * PIXELS_PER_HOUR, 30); 
 };
@@ -43,24 +46,28 @@ export default function CalendarPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
 
-  // State untuk menampung tanggal (mencegah error Hydration Next.js)
-  const [currentDate, setCurrentDate] = useState<Date | null>(null);
+  const [mounted, setMounted] = useState(false);
+  // baseDate: Tanggal acuan untuk menentukan minggu ke berapa
+  const [baseDate, setBaseDate] = useState<Date | null>(null);
   const [monday, setMonday] = useState<Date | null>(null);
   const [weekDays, setWeekDays] = useState<Date[]>([]);
 
   const items = useLiveQuery(() => db.items.toArray()) || [];
   
   useEffect(() => {
+    setMounted(true);
+    setBaseDate(new Date()); // Set awal ke hari ini
     syncFromCloud();
+  }, []);
 
-    // Hitung tanggal minggu ini SETELAH komponen dimuat di browser
-    const today = new Date();
-    setCurrentDate(today);
+  // Hitung ulang hari Senin dan daftar hari setiap kali baseDate berubah
+  useEffect(() => {
+    if (!baseDate) return;
     
-    const currentDayOfWeek = today.getDay();
+    const currentDayOfWeek = baseDate.getDay();
     const distanceToMonday = currentDayOfWeek === 0 ? -6 : 1 - currentDayOfWeek;
-    const mon = new Date(today);
-    mon.setDate(today.getDate() + distanceToMonday);
+    const mon = new Date(baseDate);
+    mon.setDate(baseDate.getDate() + distanceToMonday);
     mon.setHours(0, 0, 0, 0);
     setMonday(mon);
 
@@ -70,9 +77,28 @@ export default function CalendarPage() {
       return d;
     });
     setWeekDays(days);
-  }, []);
+  }, [baseDate]);
 
-  // Filter ketat! Hanya ambil event yang jatuh di minggu ini
+  // Fungsi Navigasi Minggu
+  const handlePrevWeek = () => {
+    if (!baseDate) return;
+    const newDate = new Date(baseDate);
+    newDate.setDate(newDate.getDate() - 7);
+    setBaseDate(newDate);
+  };
+
+  const handleNextWeek = () => {
+    if (!baseDate) return;
+    const newDate = new Date(baseDate);
+    newDate.setDate(newDate.getDate() + 7);
+    setBaseDate(newDate);
+  };
+
+  const handleToday = () => {
+    setBaseDate(new Date());
+  };
+
+  // Filter event yang jatuh di minggu yang sedang ditampilkan
   const eventsThisWeek = items.filter(item => {
     if (!item.start_time || weekDays.length === 0) return false;
     const d = new Date(item.start_time);
@@ -88,10 +114,15 @@ export default function CalendarPage() {
     setIsBottomSheetOpen(true);
   };
 
-  // Jangan render kalender sebelum data tanggal siap
-  if (!currentDate || !monday || weekDays.length === 0) {
+  if (!mounted || !baseDate || !monday || weekDays.length === 0) {
     return <div className="h-screen bg-[#0B0D12] flex items-center justify-center text-gray-500 font-mono text-sm">Memuat kalender...</div>;
   }
+
+  // Cek apakah minggu yang sedang dilihat adalah minggu ini
+  const isCurrentWeek = () => {
+    const today = new Date();
+    return weekDays.some(wd => wd.toDateString() === today.toDateString());
+  };
 
   return (
     <>
@@ -106,8 +137,8 @@ export default function CalendarPage() {
               <div className="bg-[#181C26] border border-[#262B3A] rounded-xl p-4">
                 <p className="text-[10px] font-bold text-gray-500 tracking-wider font-mono mb-1">TODAY</p>
                 <div className="flex items-baseline gap-2 mb-2">
-                  <span className="text-3xl font-bold text-white">{currentDate.getDate()}</span>
-                  <span className="text-sm text-gray-400 font-medium">{currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
+                  <span className="text-3xl font-bold text-white">{new Date().getDate()}</span>
+                  <span className="text-sm text-gray-400 font-medium">{new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
                 </div>
                 <p className="text-xs text-gray-500">{eventsThisWeek.length} events this week</p>
               </div>
@@ -117,7 +148,7 @@ export default function CalendarPage() {
               <div className="space-y-3">
                 {eventsThisWeek.slice(0, 10).map(ev => (
                   <div key={ev.id} onClick={() => openEventDetail(ev)} className="p-3 bg-[#181C26] border border-[#262B3A] rounded-lg cursor-pointer hover:border-gray-500 transition-colors">
-                    <h4 className="text-sm font-bold text-white truncate">{ev.title}</h4>
+                    <h4 className="text-sm font-bold text-white truncate">{ev.title || 'Untitled'}</h4>
                     <p className="text-xs text-gray-500 font-mono mt-1">
                       {new Date(ev.start_time!).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} • {new Date(ev.start_time!).toLocaleTimeString('en-US', {hour: '2-digit', minute:'2-digit'})}
                     </p>
@@ -130,16 +161,25 @@ export default function CalendarPage() {
           {/* Main Grid (Kanan) */}
           <div className="flex-1 flex flex-col bg-[#0B0D12] min-w-0">
             <div className="h-20 border-b border-[#222634] flex items-center justify-between px-6 shrink-0">
-              <div className="flex items-center gap-4">
+              
+              {/* 👇 HEADER DENGAN TOMBOL NAVIGASI 👇 */}
+              <div className="flex items-center gap-6">
                 <div>
                   <h2 className="text-lg font-semibold text-white">
                     {monday.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} - {weekDays[6].toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}
                   </h2>
-                  <p className="text-xs text-gray-500 font-mono mt-0.5">{currentDate.getFullYear()} / WEEK {Math.ceil((monday.getDate() + 6) / 7)}</p>
+                  <p className="text-xs text-gray-500 font-mono mt-0.5">{monday.getFullYear()}</p>
+                </div>
+                
+                <div className="flex items-center bg-[#12151E] border border-[#222634] rounded-lg overflow-hidden">
+                  <button onClick={handlePrevWeek} className="px-2 py-1.5 hover:bg-[#181C26] text-gray-400 border-r border-[#222634] transition-colors"><ChevronLeft className="w-4 h-4" /></button>
+                  <button onClick={handleToday} className={`px-3 py-1.5 text-sm font-medium transition-colors hover:bg-[#181C26] ${isCurrentWeek() ? 'text-purple-400' : 'text-gray-300'}`}>Today</button>
+                  <button onClick={handleNextWeek} className="px-2 py-1.5 hover:bg-[#181C26] text-gray-400 border-l border-[#222634] transition-colors"><ChevronRight className="w-4 h-4" /></button>
                 </div>
               </div>
+
               <div className="flex items-center gap-4">
-                <button onClick={() => setIsModalOpen(true)} className="bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-colors cursor-pointer"><Plus className="w-4 h-4" /> Add Event</button>
+                <button onClick={() => setIsModalOpen(true)} className="bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-colors"><Plus className="w-4 h-4" /> Add Event</button>
               </div>
             </div>
 
@@ -149,16 +189,19 @@ export default function CalendarPage() {
                 {/* Header Hari (Dinamis) */}
                 <div className="flex border-b border-[#222634] sticky top-0 bg-[#0B0D12] z-20">
                   <div className="w-16 shrink-0 border-r border-[#222634] bg-[#12151E]/50"></div>
-                  {weekDays.map((day, i) => (
-                    <div key={i} className="flex-1 text-center py-3 border-r border-[#222634]">
-                      <p className="text-[10px] text-gray-500 font-mono mb-1">{day.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}</p>
-                      <div className="flex justify-center">
-                        <span className={`w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold ${day.toDateString() === currentDate.toDateString() ? 'bg-purple-500 text-white shadow-[0_0_10px_rgba(168,85,247,0.4)]' : 'text-gray-200'}`}>
-                          {day.getDate()}
-                        </span>
+                  {weekDays.map((day, i) => {
+                    const isToday = day.toDateString() === new Date().toDateString();
+                    return (
+                      <div key={i} className="flex-1 text-center py-3 border-r border-[#222634]">
+                        <p className="text-[10px] text-gray-500 font-mono mb-1">{day.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}</p>
+                        <div className="flex justify-center">
+                          <span className={`w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold ${isToday ? 'bg-purple-500 text-white shadow-[0_0_10px_rgba(168,85,247,0.4)]' : 'text-gray-200'}`}>
+                            {day.getDate()}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <div className="flex flex-1 relative">
@@ -183,7 +226,6 @@ export default function CalendarPage() {
                     </div>
                     
                     {weekDays.map((day, colIndex) => {
-                      // Filter event khusus untuk kolom hari ini
                       const eventsForDay = eventsThisWeek.filter(e => new Date(e.start_time!).toDateString() === day.toDateString());
 
                       return (
@@ -193,7 +235,6 @@ export default function CalendarPage() {
                             const height = calculateHeight(event.start_time!, event.end_time);
                             if (top < 0 || top > 15 * 80) return null;
 
-                            // Logika jika event bertabrakan (overlap)
                             const eventsAtSameTime = eventsForDay.filter(e => calculateTop(e.start_time!) === top);
                             const overlapCount = eventsAtSameTime.length;
                             const overlapIndex = eventsAtSameTime.findIndex(e => e.id === event.id);
@@ -213,7 +254,7 @@ export default function CalendarPage() {
                                   width: `calc(${widthPercent}% - 4px)`
                                 }}
                               >
-                                <h4 className="text-[11px] font-bold leading-tight truncate">{event.title}</h4>
+                                <h4 className="text-[11px] font-bold leading-tight truncate">{event.title || 'Untitled'}</h4>
                                 <p className="text-[9px] opacity-80 font-mono mt-0.5 truncate">
                                   {new Date(event.start_time!).toLocaleTimeString('en-US', {hour: '2-digit', minute:'2-digit'})}
                                 </p>
@@ -242,8 +283,17 @@ export default function CalendarPage() {
           </div>
           <div className="flex items-end justify-between mb-4">
             <div>
-              <h1 className="text-2xl font-bold text-white mb-1">This Week</h1>
+              <h1 className="text-2xl font-bold text-white mb-1">
+                {monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - {weekDays[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              </h1>
               <p className="text-xs text-gray-400">{eventsThisWeek.length} events planned</p>
+            </div>
+            
+            {/* Navigasi Mobile */}
+            <div className="flex items-center bg-[#12151E] border border-[#222634] rounded-lg overflow-hidden">
+              <button onClick={handlePrevWeek} className="px-2 py-1.5 text-gray-400"><ChevronLeft className="w-4 h-4" /></button>
+              <button onClick={handleToday} className="px-2 py-1.5 text-xs text-gray-300 font-medium">Today</button>
+              <button onClick={handleNextWeek} className="px-2 py-1.5 text-gray-400"><ChevronRight className="w-4 h-4" /></button>
             </div>
           </div>
         </header>
@@ -256,7 +306,6 @@ export default function CalendarPage() {
               const ampm = hour >= 12 ? 'PM' : 'AM';
               const displayHour = hour > 12 ? hour - 12 : hour;
               
-              // Ambil event yang ada di jam ini (di minggu ini)
               const eventsInThisHour = eventsThisWeek.filter(e => new Date(e.start_time!).getHours() === hour);
 
               return (
@@ -268,7 +317,7 @@ export default function CalendarPage() {
                     {eventsInThisHour.map(ev => (
                       <div key={ev.id} onClick={() => openEventDetail(ev)} className={`rounded-lg border p-2.5 cursor-pointer ${getBlockStyle(ev.category)}`}>
                         <div className="flex justify-between items-start">
-                          <h4 className="text-xs font-bold">{ev.title}</h4>
+                          <h4 className="text-xs font-bold">{ev.title || 'Untitled'}</h4>
                           <span className="text-[9px] opacity-70 font-mono">
                             {new Date(ev.start_time!).toLocaleTimeString('en-US', {hour: '2-digit', minute:'2-digit', hour12: false})}
                           </span>
@@ -286,6 +335,8 @@ export default function CalendarPage() {
         </div>
       </div>
 
+      <AddEventModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+
       {/* ================= BOTTOM SHEET DRAWER ================= */}
       <div className={`fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] transition-opacity ${isBottomSheetOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} onClick={() => setIsBottomSheetOpen(false)}></div>
       
@@ -299,7 +350,7 @@ export default function CalendarPage() {
               <button onClick={() => setIsBottomSheetOpen(false)} className="w-6 h-6 rounded-full bg-[#12151E] flex items-center justify-center text-gray-400 hover:text-white"><X className="w-3 h-3" /></button>
             </div>
             
-            <h3 className="text-xl font-bold text-white mb-2">{selectedEvent.title}</h3>
+            <h3 className="text-xl font-bold text-white mb-2">{selectedEvent.title || 'Untitled'}</h3>
             
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2 text-xs text-gray-300 font-mono">
@@ -348,8 +399,6 @@ export default function CalendarPage() {
           </Link>
         </div>
       </div>
-
-      <AddEventModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
     </>
   );
 }

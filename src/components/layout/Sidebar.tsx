@@ -52,7 +52,7 @@ export default function Sidebar() {
           <p className="text-[10px] font-bold text-gray-500 tracking-wider mb-2">PERSONAL WORKSPACE</p>
           <div className="flex items-center gap-2 mb-3">
             <span className="text-xs font-mono bg-[#12151E] px-2 py-1 rounded-md border border-[#222634] text-gray-300">
-              UTC+08:00
+              WIB (UTC+7)
             </span>
           </div>
           <p className="text-xs text-gray-500 italic">Less noise. More focus.</p>
