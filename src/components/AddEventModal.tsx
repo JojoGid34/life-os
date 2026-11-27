@@ -31,7 +31,7 @@ export default function AddEventModal({ isOpen, onClose }: { isOpen: boolean; on
     const newItem = {
       id: uuidv4(),
       title: title,
-      type: time ? 'event' : 'task', // Kalau ada jam jadi event, kalau nggak jadi task
+      type: (time ? 'event' : 'task') as 'event' | 'task', // Kalau ada jam jadi event, kalau nggak jadi task
       category: category,
       status: 'Not Started',
       priority: 'Medium',
@@ -41,6 +41,7 @@ export default function AddEventModal({ isOpen, onClose }: { isOpen: boolean; on
       metadata: { Notes: notes }, // Simpan catatan di JSONB
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      deleted_at: null,
       sync_status: 'pending' as const,
     };
 

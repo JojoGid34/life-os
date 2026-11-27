@@ -9,13 +9,13 @@ export interface Item {
     category: string;
     status: string;
     priority: string;
-    start_time?: string;
-    end_time?: string;
+    start_time?: string | null;
+    end_time?: string | null;
     is_all_day: boolean;
     metadata: any;
     created_at: string;
     updated_at: string;
-    deleted_at: string;
+    deleted_at: string | null;
     sync_status?: 'pending' | 'synced';
 }
 
