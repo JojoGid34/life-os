@@ -38,3 +38,43 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+// ==========================================
+// FITUR NOTIFIKASI (ANTI TENGGELAM)
+// ==========================================
+
+// Terima pesan dari aplikasi utama untuk menampilkan notifikasi
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SHOW_NOTIFICATION') {
+    const { title, body, tag } = event.data.payload;
+    
+    self.registration.showNotification(title, {
+      body: body,
+      icon: '/icon-192x192.png',
+      badge: '/icon-192x192.png',
+      requireInteraction: true, // <--- KUNCI UTAMA: Notifikasi tidak akan hilang sampai diklik
+      tag: tag, // Mencegah notifikasi dobel untuk event yang sama
+      vibrate: [200, 100, 200], // Pola getar di HP
+      data: event.data.payload.data
+    });
+  }
+});
+
+// Saat notifikasi diklik
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close(); // Tutup notifikasi
+
+  // Buka aplikasi saat notifikasi diklik
+  event.waitUntil(
+    clients.matchAll({ type: 'window' }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url === '/' && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow('/');
+      }
+    })
+  );
+});

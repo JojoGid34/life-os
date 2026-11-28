@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import NotificationManager from "@/components/NotificationManager";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -23,6 +24,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className={`${inter.variable} ${jetbrains.variable} font-sans bg-[#0B0D12] text-gray-100 antialiased`}>
+        <NotificationManager/> {}
         {children}
         
         {/* Script untuk mendaftarkan Service Worker manual */}
