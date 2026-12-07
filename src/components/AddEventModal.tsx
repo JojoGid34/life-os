@@ -21,38 +21,76 @@ export default function AddEventModal({ isOpen, onClose }: { isOpen: boolean; on
     e.preventDefault();
     if (!title.trim()) return;
 
-    // Gabungkan tanggal & waktu
     let start_time = null;
+    let end_time = null;
+
     if (date) {
       const dateTimeStr = time ? `${date}T${time}:00` : `${date}T00:00:00`;
-      start_time = new Date(dateTimeStr).toISOString();
+      const startDate = new Date(dateTimeStr);
+      start_time = startDate.toISOString();
+      
+      // Default durasi 1 jam untuk GCal
+      const endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
+      end_time = endDate.toISOString();
     }
 
+    // 1. Simpan ke Dexie (Lokal) dulu
     const newItem = {
       id: uuidv4(),
       title: title,
-      type: (time ? 'event' : 'task') as 'event' | 'task', // Kalau ada jam jadi event, kalau nggak jadi task
+      type: (time ? 'event' : 'task') as 'event' | 'task',
       category: category,
       status: 'Not Started',
       priority: 'Medium',
       start_time: start_time,
-      end_time: null,
+      end_time: end_time,
       is_all_day: !time,
-      metadata: { Notes: notes }, // Simpan catatan di JSONB
+      metadata: { Notes: notes },
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
       deleted_at: null,
       sync_status: 'pending' as const,
     };
 
-    // 1. Simpan ke Database Lokal (Langsung muncul di UI)
     await db.items.add(newItem);
     
-    // 2. Reset Form & Tutup Modal
+    // 2. Cari ID Google Calendar dari kategori ini
+    const cat = await db.categories.where('name').equals(category).first();
+    const gcalId = cat?.gcalId || 'primary';
+
+    // 3. Kirim ke Google Calendar di background (Jika ada jam/tanggal)
+    if (start_time) {
+      try {
+        const res = await fetch('/api/sync/push-event', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: title,
+            start_time: start_time,
+            end_time: end_time,
+            description: notes,
+            calendarId: gcalId
+          })
+        });
+        
+        const data = await res.json();
+        if (data.success && data.gcalEventId) {
+          // Update Dexie dengan ID dari GCal agar sinkronisasi masa depan tidak dobel
+          await db.items.update(newItem.id, { 
+            gcal_event_id: data.gcalEventId,
+            gcal_calendar_id: gcalId
+          });
+        }
+      } catch (err) {
+        console.error("Gagal push ke GCal:", err);
+      }
+    }
+    
+    // Reset Form & Tutup Modal
     setTitle(''); setDate(''); setTime(''); setNotes('');
     onClose();
 
-    // 3. Sinkronisasi ke Cloud di background
+    // 4. Sinkronisasi ke Supabase
     syncFromCloud();
   };
 
