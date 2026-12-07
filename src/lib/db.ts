@@ -17,6 +17,8 @@ export interface Item {
   updated_at: string;
   deleted_at?: string | null;
   sync_status?: 'pending' | 'synced';
+  gcal_event_id?: string | null;
+  gcal_calendar_id?: string | null;
 }
 
 export interface Category {
