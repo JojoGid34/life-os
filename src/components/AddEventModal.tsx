@@ -43,7 +43,7 @@ export default function AddEventModal({ isOpen, onClose }: { isOpen: boolean; on
     const newItem = {
       id: uuidv4(),
       title: title,
-      type: (time || isAllDay) ? 'event' : 'task',
+      type: ((time || isAllDay) ? 'event' : 'task') as 'event' | 'task',
       category: category,
       status: 'Not Started',
       priority: 'Medium',
