@@ -1,45 +1,58 @@
 @import "tailwindcss";
 
 @theme {
-  --color-orbit-bg: #0B0D12;
-  --color-orbit-surface: #12151E;
-  --color-orbit-border: #222634;
-  --color-orbit-row: #181C26;
-  --color-orbit-row-border: #262B3A;
+  --color-orbit-bg: #09090B;
+  --color-orbit-surface: #121215;
+  --color-orbit-surface-hover: #18181C;
+  --color-orbit-border: #27272A;
+  --color-orbit-text: #F4F4F5;
+  --color-orbit-text-muted: #A1A1AA;
   
-  --color-cat-tests: #F43F5E;
-  --color-cat-assignments: #F59E0B;
-  --color-cat-comps: #10B981;
-  --color-cat-trainings: #3B82F6;
-  --color-cat-clubs: #A855F7;
+  --font-sans: var(--font-jakarta), sans-serif;
+  --font-mono: var(--font-jetbrains), monospace;
+}
+
+/* =========================================
+   SISTEM TEMA WARNA DINAMIS
+   ========================================= */
+
+/* 1. Tema Default (Biru) */
+:root {
+  --accent-600: #2563eb; /* blue-600 */
+  --accent-500: #3b82f6; /* blue-500 */
+  --accent-400: #60a5fa; /* blue-400 */
+  --accent-cyan: #22d3ee; /* cyan-400 */
+}
+
+/* 2. Tema Ungu */
+:root[data-accent="purple"] {
+  --accent-600: #9333ea; /* purple-600 */
+  --accent-500: #a855f7; /* purple-500 */
+  --accent-400: #c084fc; /* purple-400 */
+  --accent-cyan: #f472b6; /* pink-400 */
+}
+
+/* 3. Tema Hijau (Emerald) */
+:root[data-accent="emerald"] {
+  --accent-600: #059669; /* emerald-600 */
+  --accent-500: #10b981; /* emerald-500 */
+  --accent-400: #34d399; /* emerald-400 */
+  --accent-cyan: #2dd4bf; /* teal-400 */
 }
 
 @layer base {
   body {
     background-color: var(--color-orbit-bg);
-    color: #f3f4f6;
+    color: var(--color-orbit-text);
+    font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
   }
 }
 
-/* Custom Scrollbar untuk Dark Mode */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #222634;
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #333A4E;
-}
-
-.font-mono {
-  font-family: var(--font-jetbrains), monospace;
-}
+/* Scrollbar Super Tipis & Elegan */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #3F3F46; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #52525B; }
 
 /* Styling untuk TipTap Editor */
 .tiptap p { margin-bottom: 0.75rem; }
@@ -47,3 +60,22 @@
 .tiptap ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 0.75rem; }
 .tiptap ol { list-style-type: decimal; padding-left: 1.5rem; margin-bottom: 0.75rem; }
 .tiptap strong { color: white; font-weight: bold; }
+
+/* =========================================
+   TRIK OVERRIDE: Menimpa class Tailwind
+   ========================================= */
+.bg-blue-600 { background-color: var(--accent-600) !important; }
+.hover\:bg-blue-500:hover { background-color: var(--accent-500) !important; }
+.text-blue-400 { color: var(--accent-400) !important; }
+.text-blue-300 { color: var(--accent-400) !important; }
+.bg-blue-500 { background-color: var(--accent-500) !important; }
+.border-blue-500\/40 { border-color: color-mix(in srgb, var(--accent-500) 40%, transparent) !important; }
+.border-blue-500\/30 { border-color: color-mix(in srgb, var(--accent-500) 30%, transparent) !important; }
+.bg-blue-500\/20 { background-color: color-mix(in srgb, var(--accent-500) 20%, transparent) !important; }
+.bg-blue-600\/20 { background-color: color-mix(in srgb, var(--accent-600) 20%, transparent) !important; }
+.focus\:border-blue-500:focus { border-color: var(--accent-500) !important; }
+.from-blue-600 { --tw-gradient-from: var(--accent-600) !important; }
+.to-cyan-400 { --tw-gradient-to: var(--accent-cyan) !important; }
+.shadow-\[0_0_15px_rgba\(59\,130\,246\,0\.3\)\] { box-shadow: 0 0 15px color-mix(in srgb, var(--accent-600) 30%, transparent) !important; }
+.shadow-\[0_0_10px_rgba\(59\,130\,246\,0\.1\)\] { box-shadow: 0 0 10px color-mix(in srgb, var(--accent-600) 10%, transparent) !important; }
+.shadow-\[0_0_15px_rgba\(59\,130\,246\,0\.4\)\] { box-shadow: 0 0 15px color-mix(in srgb, var(--accent-600) 40%, transparent) !important; }

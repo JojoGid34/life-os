@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import NotificationManager from "@/components/NotificationManager";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
+// Load font
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
+const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
   title: "orbit",
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B0D12",
+  themeColor: "#09090B",
 };
 
 export default function RootLayout({
@@ -22,25 +22,36 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className={`${inter.variable} ${jetbrains.variable} font-sans bg-[#0B0D12] text-gray-100 antialiased`}>
-        <NotificationManager/> {}
+    <html lang="en" className={`dark ${jakarta.variable} ${jetbrains.variable}`} data-accent="blue" suppressHydrationWarning>
+      <body className="font-sans bg-[#09090B] text-zinc-200 antialiased selection:bg-blue-500/30">
+        
+        {/* 🛠️ SCRIPT TEMA */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              try {
+                const accent = localStorage.getItem('orbit-accent') || 'blue';
+                document.documentElement.setAttribute('data-accent', accent);
+              } catch (e) {}
+            `,
+          }}
+        />
+
+        {/* Efek Gradient Glow */}
+        <div className="fixed inset-0 z-[-1] overflow-hidden pointer-events-none">
+          <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-blue-500/10 blur-[120px] rounded-full transition-colors duration-500"></div>
+          <div className="absolute bottom-0 right-1/4 w-[600px] h-[600px] bg-cyan-500/10 blur-[120px] rounded-full transition-colors duration-500"></div>
+        </div>
+
         {children}
         
-        {/* Script untuk mendaftarkan Service Worker manual */}
+        {/* Script Service Worker */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
               if ('serviceWorker' in navigator) {
                 window.addEventListener('load', function() {
-                  navigator.serviceWorker.register('/sw.js').then(
-                    function(registration) {
-                      console.log('Service Worker registered with scope:', registration.scope);
-                    },
-                    function(err) {
-                      console.log('Service Worker registration failed:', err);
-                    }
-                  );
+                  navigator.serviceWorker.register('/sw.js');
                 });
               }
             `,

@@ -1,39 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { google } from 'googleapis';
-import { OAuth2Client } from 'google-auth-library';
+import { getGoogleAuthClient } from '@/lib/google-auth';
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. Ambil access token dari cookie (hasil login Google tadi)
-    const accessToken = req.cookies.get('gcal_access_token')?.value;
-    if (!accessToken) {
+    const res = new NextResponse();
+    const oauth2Client = getGoogleAuthClient(req, res);
+
+    if (!req.cookies.get('gcal_access_token') && !req.cookies.get('gcal_refresh_token')) {
       return NextResponse.json({ error: 'Belum login Google' }, { status: 401 });
     }
 
-    // 2. Ambil nama kategori dari body request
     const { categoryName } = await req.json();
-    if (!categoryName) {
-      return NextResponse.json({ error: 'Nama kategori kosong' }, { status: 400 });
-    }
+    if (!categoryName) return NextResponse.json({ error: 'Nama kategori kosong' }, { status: 400 });
 
-    // 3. Setup Google Auth
-    const oauth2Client = new OAuth2Client();
-    oauth2Client.setCredentials({ access_token: accessToken });
     const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
-
-    // 4. Bikin kalender baru di Google Calendar
+    
     const response = await calendar.calendars.insert({
       requestBody: {
-        summary: `Orbit - ${categoryName}`, // Nama kalender di GCal
+        summary: `Orbit - ${categoryName}`,
         timeZone: 'Asia/Jakarta',
       },
     });
 
-    // 5. Kembalikan ID kalender yang baru dibuat
-    return NextResponse.json({ 
-      success: true, 
-      gcalId: response.data.id 
+    const jsonResponse = NextResponse.json({ success: true, gcalId: response.data.id });
+    
+    // Salin cookie baru (kalau token di-refresh) ke response akhir
+    res.cookies.getAll().forEach(cookie => {
+      jsonResponse.cookies.set(cookie.name, cookie.value, cookie);
     });
+
+    return jsonResponse;
 
   } catch (error: any) {
     console.error("Error Create GCal:", error);

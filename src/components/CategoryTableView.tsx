@@ -1,5 +1,6 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
 import { syncFromCloud } from '@/lib/sync';
@@ -120,9 +121,36 @@ export default function CategoryTableView({ category }: { category: string }) {
   };
 
   const handleDeleteRow = async (id: string) => {
-    if (confirm('Yakin mau hapus baris ini?')) {
-      await db.items.delete(id);
-      syncFromCloud();
+    if (confirm('Yakin mau hapus baris ini secara permanen?')) {
+      try {
+        // 1. Cari data item untuk mendapatkan gcal_event_id
+        const item = items.find(i => i.id === id);
+
+        // 2. Kalau punya ID Google Calendar, hapus di GCal dulu
+        if (item?.gcal_event_id) {
+          await fetch('/api/sync/delete-event', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              eventId: item.gcal_event_id, 
+              calendarId: item.gcal_calendar_id 
+            })
+          });
+        }
+
+        // 3. Hapus dari Supabase (Cloud)
+        await supabase.from('items').delete().eq('id', id);
+
+        // 4. Hapus dari Dexie (Lokal)
+        await db.items.delete(id);
+        
+        // 5. Sinkronisasi ulang untuk memastikan UI bersih
+        syncFromCloud();
+        
+      } catch (error) {
+        console.error("Gagal menghapus:", error);
+        alert("Gagal menghapus data.");
+      }
     }
   };
 

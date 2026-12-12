@@ -1,32 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { google } from 'googleapis';
-import { OAuth2Client } from 'google-auth-library';
+import { getGoogleAuthClient } from '@/lib/google-auth';
 
 export async function POST(req: NextRequest) {
   try {
-    const accessToken = req.cookies.get('gcal_access_token')?.value;
-    if (!accessToken) {
+    // Buat response dummy dulu untuk nampung cookie baru
+    const res = new NextResponse(); 
+    const oauth2Client = getGoogleAuthClient(req, res);
+    
+    // Kalau nggak ada access token & refresh token sama sekali, baru minta login
+    if (!req.cookies.get('gcal_access_token') && !req.cookies.get('gcal_refresh_token')) {
       return NextResponse.json({ error: 'Belum login Google' }, { status: 401 });
     }
 
     const { title, start_time, end_time, description, calendarId } = await req.json();
+    if (!title || !start_time) return NextResponse.json({ error: 'Data tidak lengkap' }, { status: 400 });
 
-    if (!title || !start_time) {
-      return NextResponse.json({ error: 'Judul dan waktu mulai wajib diisi' }, { status: 400 });
-    }
-
-    const oauth2Client = new OAuth2Client();
-    oauth2Client.setCredentials({ access_token: accessToken });
     const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
-
-    // Tentukan target kalender. Kalau nggak ada ID spesifik, pakai 'primary'
     const targetCalendarId = calendarId || 'primary';
 
     const event = {
       summary: title,
       description: description || '',
       start: { dateTime: start_time, timeZone: 'Asia/Jakarta' },
-      end: { dateTime: end_time || start_time, timeZone: 'Asia/Jakarta' }, // Fallback jika end_time kosong
+      end: { dateTime: end_time || start_time, timeZone: 'Asia/Jakarta' },
     };
 
     const response = await calendar.events.insert({
@@ -34,10 +31,15 @@ export async function POST(req: NextRequest) {
       requestBody: event,
     });
 
-    return NextResponse.json({ 
-      success: true, 
-      gcalEventId: response.data.id 
+    // Kirim balik response beserta cookie baru (kalau token di-refresh)
+    const jsonResponse = NextResponse.json({ success: true, gcalEventId: response.data.id });
+    
+    // Copy cookie dari res dummy ke jsonResponse
+    res.cookies.getAll().forEach(cookie => {
+      jsonResponse.cookies.set(cookie.name, cookie.value, cookie);
     });
+
+    return jsonResponse;
 
   } catch (error: any) {
     console.error("Error Push GCal Event:", error);
