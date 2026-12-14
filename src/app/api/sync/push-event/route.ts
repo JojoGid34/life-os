@@ -6,7 +6,7 @@ export async function POST(req: NextRequest) {
   try {
     // Buat response dummy dulu untuk nampung cookie baru
     const res = new NextResponse(); 
-    const oauth2Client = getGoogleAuthClient(req, res);
+    const oauth2Client = await getGoogleAuthClient(req, res);
     
     // Kalau nggak ada access token & refresh token sama sekali, baru minta login
     if (!req.cookies.get('gcal_access_token') && !req.cookies.get('gcal_refresh_token')) {

@@ -11,7 +11,7 @@ const supabase = createClient(
 export async function GET(req: NextRequest) {
   try {
     const res = new NextResponse();
-    const oauth2Client = getGoogleAuthClient(req, res);
+    const oauth2Client = await getGoogleAuthClient(req, res);
 
     if (!req.cookies.get('gcal_access_token') && !req.cookies.get('gcal_refresh_token')) {
       return NextResponse.json({ error: 'Belum login Google' }, { status: 401 });
