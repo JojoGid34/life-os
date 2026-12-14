@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '@/lib/db';
+import { db, ensureDefaultCategories } from '@/lib/db';
 import { syncFromCloud } from '@/lib/sync';
 import { Search, Plus, Clock, Calendar as CalendarIcon, MoreHorizontal, Command, RefreshCw } from 'lucide-react';
 import AddEventModal from '@/components/AddEventModal';
@@ -49,7 +49,16 @@ export default function Dashboard() {
   useEffect(() => {
     setMounted(true);
     setCurrentDate(new Date());
-    const initSync = async () => { setIsSyncing(true); await syncFromCloud(); setIsSyncing(false); };
+
+    const initSync = async () => {
+      // 🔥 Seed kategori default dulu sebelum sync
+      await ensureDefaultCategories();
+
+      setIsSyncing(true);
+      await syncFromCloud();
+      setIsSyncing(false);
+    };
+
     initSync();
   }, []);
 

@@ -38,6 +38,14 @@ export interface Field {
   created_at: string;
 }
 
+const DEFAULT_CATEGORIES: Category[] = [
+  { id: 'cat-tests', name: 'TESTS', color: '#F43F5E', created_at: new Date().toISOString() },
+  { id: 'cat-assignments', name: 'ASSIGNMENTS', color: '#F59E0B', created_at: new Date().toISOString() },
+  { id: 'cat-clubs', name: 'CLUBS & ACTS', color: '#A855F7', created_at: new Date().toISOString() },
+  { id: 'cat-comps', name: 'TO & COMPS', color: '#10B981', created_at: new Date().toISOString() },
+  { id: 'cat-trainings', name: 'TRAININGS', color: '#3B82F6', created_at: new Date().toISOString() },
+];
+
 export class LifeOSDatabase extends Dexie {
   items!: Table<Item, string>;
   categories!: Table<Category, string>;
@@ -45,50 +53,77 @@ export class LifeOSDatabase extends Dexie {
 
   constructor() {
     super('LifeOSDatabase');
-    
-    // Versi 1 (Tabel awal)
+
     this.version(1).stores({
       items: 'id, type, category, status, start_time, notion_id, gcal_event_id',
-      categories: 'id, name'
     });
 
-    // 🛠️ PERBAIKAN: Versi 2 (Tambahan tabel fields agar tidak crash)
     this.version(2).stores({
       items: 'id, type, category, status, start_time, notion_id, gcal_event_id',
       categories: 'id, name',
-      fields: 'id, categoryName'
+      fields: 'id, categoryName',
+    }).upgrade(async (tx) => {
+      const count = await tx.table('categories').count();
+      if (count === 0) {
+        await tx.table('categories').bulkAdd(DEFAULT_CATEGORIES);
+      }
     });
 
     this.on('populate', () => {
-      this.categories.bulkAdd([
-        { id: 'cat-1', name: 'TESTS', color: '#F43F5E', created_at: new Date().toISOString() },
-        { id: 'cat-2', name: 'ASSIGNMENTS', color: '#F59E0B', created_at: new Date().toISOString() },
-        { id: 'cat-3', name: 'CLUBS & ACTS', color: '#A855F7', created_at: new Date().toISOString() },
-        { id: 'cat-4', name: 'TO & COMPS', color: '#10B981', created_at: new Date().toISOString() },
-        { id: 'cat-5', name: 'TRAININGS', color: '#3B82F6', created_at: new Date().toISOString() },
-      ]);
+      this.categories.bulkAdd(DEFAULT_CATEGORIES);
     });
   }
 }
 
 export const db = new Dexie('LifeOSDatabase') as LifeOSDatabase;
+
 db.version(1).stores({
   items: 'id, type, category, status, start_time, notion_id, gcal_event_id',
-  categories: 'id, name'
 });
+
 db.version(2).stores({
   items: 'id, type, category, status, start_time, notion_id, gcal_event_id',
   categories: 'id, name',
-  fields: 'id, categoryName'
+  fields: 'id, categoryName',
+}).upgrade(async (tx) => {
+  const count = await tx.table('categories').count();
+  if (count === 0) {
+    await tx.table('categories').bulkAdd(DEFAULT_CATEGORIES);
+  }
 });
 
-// Daftarkan event populate untuk instance db utama
 db.on('populate', () => {
-  db.categories.bulkAdd([
-    { id: 'cat-1', name: 'TESTS', color: '#F43F5E', created_at: new Date().toISOString() },
-    { id: 'cat-2', name: 'ASSIGNMENTS', color: '#F59E0B', created_at: new Date().toISOString() },
-    { id: 'cat-3', name: 'CLUBS & ACTS', color: '#A855F7', created_at: new Date().toISOString() },
-    { id: 'cat-4', name: 'TO & COMPS', color: '#10B981', created_at: new Date().toISOString() },
-    { id: 'cat-5', name: 'TRAININGS', color: '#3B82F6', created_at: new Date().toISOString() },
-  ]);
+  db.categories.bulkAdd(DEFAULT_CATEGORIES);
 });
+
+// Paksa seed aman kalau DB sudah terlanjur ada tapi categories kosong
+export async function ensureDefaultCategories() {
+  await db.transaction('rw', db.categories, async () => {
+    const all = await db.categories.toArray();
+    const seen = new Map<string, string>();
+
+    // Hapus duplikat by name, sisakan satu
+    for (const c of all) {
+      const key = c.name.toUpperCase();
+      if (seen.has(key)) {
+        await db.categories.delete(c.id);
+      } else {
+        seen.set(key, c.id);
+      }
+    }
+
+    const count = await db.categories.count();
+
+    if (count === 0) {
+      await db.categories.bulkAdd(DEFAULT_CATEGORIES);
+      return;
+    }
+
+    for (const cat of DEFAULT_CATEGORIES) {
+      const exists = await db.categories.where('name').equals(cat.name).first();
+      if (!exists) {
+        await db.categories.add(cat);
+      }
+    }
+  });
+}
