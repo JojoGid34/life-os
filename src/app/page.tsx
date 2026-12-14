@@ -4,20 +4,25 @@ import { useState, useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, ensureDefaultCategories } from '@/lib/db';
 import { syncFromCloud } from '@/lib/sync';
-import { Search, Plus, Clock, Calendar as CalendarIcon, MoreHorizontal, Command, RefreshCw } from 'lucide-react';
+import {
+  Search, Plus, Clock, Calendar as CalendarIcon, MoreHorizontal,
+  Command, RefreshCw, ListTodo, CheckSquare, Square
+} from 'lucide-react';
 import AddEventModal from '@/components/AddEventModal';
 import AddCategoryModal from '@/components/AddCategoryModal';
 import CategoryTableView from '@/components/CategoryTableView';
 import AppLayout from '@/components/layout/AppLayout';
 
 const getCategoryColor = (cat: string) => {
-  switch (cat) {
+  switch (cat?.toUpperCase()) {
     case 'TESTS': return 'bg-rose-500';
     case 'ASSIGNMENTS': return 'bg-amber-500';
-    case 'TO & COMPS': return 'bg-emerald-500';
+    case 'TO & COMPS':
+    case 'COMPS': return 'bg-emerald-500';
     case 'TRAININGS': return 'bg-blue-500';
-    case 'CLUBS & ACTS': return 'bg-cyan-500'; // Cyan sebagai ganti ungu
-    default: return 'bg-gray-500';
+    case 'CLUBS & ACTS':
+    case 'CLUBS': return 'bg-purple-500';
+    default: return 'bg-zinc-500';
   }
 };
 
@@ -26,47 +31,56 @@ const getStatusStyle = (status: string) => {
   if (s.includes('done') || s.includes('selesai')) return 'bg-emerald-500/15 text-emerald-400';
   if (s.includes('progress')) return 'bg-amber-500/15 text-amber-400';
   if (s.includes('cancel')) return 'bg-rose-500/15 text-rose-400';
-  return 'bg-blue-500/15 text-blue-400'; 
+  return 'bg-blue-500/15 text-blue-400';
 };
+
+const isSameDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
 
 export default function Dashboard() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [isSyncing, setIsSyncing] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
-  
   const [mounted, setMounted] = useState(false);
   const [currentDate, setCurrentDate] = useState<Date | null>(null);
-  
+  const [selectedMiniDate, setSelectedMiniDate] = useState<Date | null>(null);
+
   const items = useLiveQuery(() => db.items.toArray()) || [];
   const dbCategories = useLiveQuery(() => db.categories.toArray()) || [];
 
   const categories = [
     { label: 'All', value: 'All' },
-    ...dbCategories.map(c => ({ label: c.name, value: c.name }))
+    ...dbCategories.map((c) => ({ label: c.name, value: c.name })),
   ];
 
   useEffect(() => {
     setMounted(true);
     setCurrentDate(new Date());
+    setSelectedMiniDate(new Date());
 
     const initSync = async () => {
-      // 🔥 Seed kategori default dulu sebelum sync
       await ensureDefaultCategories();
-
       setIsSyncing(true);
       await syncFromCloud();
       setIsSyncing(false);
     };
-
     initSync();
   }, []);
 
+  // Event mendatang (hanya event, bukan task/note)
   const events = useMemo(() => {
     if (!currentDate) return [];
-    const now = new Date(currentDate); now.setHours(0, 0, 0, 0);
-    return items.filter(i => {
+    const now = new Date(currentDate);
+    now.setHours(0, 0, 0, 0);
+
+    return items
+      .filter((i) => {
         if (!i.start_time || isNaN(new Date(i.start_time).getTime())) return false;
+        if (i.type === 'task' || i.type === 'note') return false;
+
         const eventDate = new Date(i.start_time);
         const isUpcoming = eventDate >= now;
         const s = i.status?.toLowerCase() || '';
@@ -76,84 +90,265 @@ export default function Dashboard() {
       .sort((a, b) => new Date(a.start_time!).getTime() - new Date(b.start_time!).getTime())
       .slice(0, 4);
   }, [items, currentDate]);
-    
-  const tasks = items
-    .filter(i => (!i.start_time || i.type === 'task') && !getStatusStyle(i.status).includes('emerald')) 
-    .filter(i => i.title && i.title.trim() !== '')
-    .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
-    .slice(0, 5);
+
+  // Todo / Task murni (tanpa tanggal atau type task)
+  const tasks = useMemo(() => {
+    return items
+      .filter((i) => (i.type === 'task' || !i.start_time) && i.type !== 'event' && i.type !== 'note')
+      .filter((i) => i.title && i.title.trim() !== '')
+      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
+      .slice(0, 8);
+  }, [items]);
+
+  // Data untuk Mini Calendar bulan berjalan
+  const miniCalendar = useMemo(() => {
+    if (!currentDate) return null;
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells: (Date | null)[] = [];
+
+    for (let i = 0; i < firstDay; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d));
+
+    return {
+      monthLabel: currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+      cells,
+    };
+  }, [currentDate]);
+
+  // Event pada tanggal yang dipilih di mini calendar
+  const eventsOnSelectedDate = useMemo(() => {
+    if (!selectedMiniDate) return [];
+    return items.filter(
+      (i) =>
+        i.start_time &&
+        i.type !== 'task' &&
+        i.type !== 'note' &&
+        isSameDay(new Date(i.start_time), selectedMiniDate)
+    );
+  }, [items, selectedMiniDate]);
 
   return (
     <AppLayout>
       <header className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-10">
         <div className="flex items-center gap-2 bg-[#121215] border border-[#27272A] p-1 rounded-xl overflow-x-auto custom-scrollbar w-full md:w-auto">
           {categories.map((cat) => (
-            <button key={cat.value} onClick={() => setActiveCategory(cat.value)} className={`whitespace-nowrap px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeCategory === cat.value ? 'bg-blue-500/20 text-blue-300 shadow-[0_0_10px_rgba(59,130,246,0.1)] border border-blue-500/30' : 'text-zinc-400 hover:text-zinc-200'}`}>{cat.label}</button>
+            <button
+              key={cat.value}
+              onClick={() => setActiveCategory(cat.value)}
+              className={`whitespace-nowrap px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                activeCategory === cat.value
+                  ? 'bg-blue-500/20 text-blue-300 shadow-[0_0_10px_rgba(59,130,246,0.1)] border border-blue-500/30'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              {cat.label}
+            </button>
           ))}
-          <button onClick={() => setIsCategoryModalOpen(true)} className="p-1.5 ml-1 rounded-lg text-zinc-400 hover:text-white hover:bg-[#18181C] transition-colors"><Plus className="w-4 h-4" /></button>
+          <button
+            onClick={() => setIsCategoryModalOpen(true)}
+            className="p-1.5 ml-1 rounded-lg text-zinc-400 hover:text-white hover:bg-[#18181C] transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
         </div>
-        
+
         <div className="relative w-full md:w-72">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-          <input type="text" placeholder="Search anything..." className="w-full bg-[#121215] border border-[#27272A] rounded-xl pl-9 pr-12 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-blue-500/50 transition-colors" />
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 bg-[#18181C] border border-[#27272A] px-1.5 py-0.5 rounded text-[10px] text-zinc-400 font-mono"><Command className="w-3 h-3" /> K</div>
+          <input
+            type="text"
+            placeholder="Search anything..."
+            className="w-full bg-[#121215] border border-[#27272A] rounded-xl pl-9 pr-12 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-blue-500/50 transition-colors"
+          />
+          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 bg-[#18181C] border border-[#27272A] px-1.5 py-0.5 rounded text-[10px] text-zinc-400 font-mono">
+            <Command className="w-3 h-3" /> K
+          </div>
         </div>
       </header>
 
       <div className="flex flex-col md:flex-row items-start md:items-end justify-between mb-8 gap-4">
         <div>
           <h1 className="text-3xl md:text-4xl font-bold text-white mb-2 tracking-tight">
-            {activeCategory === 'All' ? 'A little structure. A lot of possibility.' : `${activeCategory} Database`}
+            {activeCategory === 'All'
+              ? 'A little structure. A lot of possibility.'
+              : `${activeCategory} Database`}
           </h1>
           <p className="text-zinc-400 text-sm flex items-center gap-2">
-            {activeCategory === 'All' ? "Your week, in focus. Let's make room for what matters." : "Kelola semua datamu persis seperti di Notion."}
+            {activeCategory === 'All'
+              ? "Your week, in focus. Let's make room for what matters."
+              : 'Kelola semua datamu persis seperti di Notion.'}
             {isSyncing && <RefreshCw className="w-3 h-3 animate-spin text-blue-400" />}
           </p>
         </div>
         <div className="flex items-center gap-2 text-zinc-400 font-mono text-sm bg-[#121215] border border-[#27272A] px-3 py-1.5 rounded-lg shadow-sm">
           <CalendarIcon className="w-4 h-4" />
-          <span suppressHydrationWarning>{mounted && currentDate ? currentDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase() : 'LOADING...'}</span>
+          <span suppressHydrationWarning>
+            {mounted && currentDate
+              ? currentDate
+                  .toLocaleDateString('en-US', {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })
+                  .toUpperCase()
+              : 'LOADING...'}
+          </span>
         </div>
       </div>
 
       {activeCategory === 'All' ? (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
-            <div className="lg:col-span-4 bg-[#121215] border border-[#27272A] rounded-2xl p-6 shadow-lg">
-              <div className="h-full flex flex-col items-center justify-center text-zinc-600 min-h-[300px]">
-                <CalendarIcon className="w-12 h-12 mb-3 opacity-20" />
-                <p className="text-sm font-medium">Kalender Mini</p>
+            {/* MINI CALENDAR NYATA */}
+            <div className="lg:col-span-4 bg-[#121215] border border-[#27272A] rounded-2xl p-6 shadow-lg flex flex-col">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-base font-bold text-white">
+                  {miniCalendar?.monthLabel || 'Calendar'}
+                </h2>
+                <button
+                  onClick={() => {
+                    setCurrentDate(new Date());
+                    setSelectedMiniDate(new Date());
+                  }}
+                  className="px-2.5 py-1 rounded-md text-[10px] font-mono bg-[#18181C] border border-[#27272A] text-zinc-300 hover:text-white"
+                >
+                  Today
+                </button>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-mono text-zinc-500 mb-2">
+                {['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].map((d) => (
+                  <div key={d}>{d}</div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 gap-y-2 text-center">
+                {miniCalendar?.cells.map((cell, idx) => {
+                  if (!cell) return <div key={idx} />;
+
+                  const isSelected = selectedMiniDate && isSameDay(cell, selectedMiniDate);
+                  const isToday = currentDate && isSameDay(cell, currentDate);
+                  const dayEvents = items.filter(
+                    (i) => i.start_time && i.type !== 'task' && i.type !== 'note' && isSameDay(new Date(i.start_time), cell)
+                  );
+
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => setSelectedMiniDate(cell)}
+                      className="flex flex-col items-center justify-center h-9 relative group"
+                    >
+                      <span
+                        className={`w-7 h-7 flex items-center justify-center rounded-full text-xs font-mono transition-colors ${
+                          isSelected
+                            ? 'bg-blue-500 text-white font-bold shadow-[0_0_10px_rgba(59,130,246,0.5)]'
+                            : isToday
+                            ? 'border border-blue-500/60 text-blue-400'
+                            : 'text-zinc-300 group-hover:bg-[#18181C]'
+                        }`}
+                      >
+                        {cell.getDate()}
+                      </span>
+                      <div className="flex gap-0.5 mt-0.5 h-1">
+                        {dayEvents.slice(0, 3).map((ev) => (
+                          <span
+                            key={ev.id}
+                            className={`w-1 h-1 rounded-full ${getCategoryColor(ev.category)}`}
+                          />
+                        ))}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 pt-4 border-t border-[#27272A]">
+                <p className="text-[10px] font-bold text-zinc-500 tracking-wider font-mono mb-1">
+                  {selectedMiniDate
+                    ? selectedMiniDate
+                        .toLocaleDateString('en-US', {
+                          weekday: 'long',
+                          month: 'short',
+                          day: 'numeric',
+                        })
+                        .toUpperCase()
+                    : 'TODAY'}
+                </p>
+                <p className="text-xs text-zinc-400">
+                  {eventsOnSelectedDate.length > 0
+                    ? `${eventsOnSelectedDate.length} event(s) pada tanggal ini.`
+                    : 'Tidak ada event pada tanggal ini.'}
+                </p>
               </div>
             </div>
-            
+
+            {/* UPCOMING SCHEDULE (KHUSUS EVENT) */}
             <div className="lg:col-span-8 bg-[#121215] border border-[#27272A] rounded-2xl p-6 flex flex-col shadow-lg">
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
+                  <CalendarIcon className="w-5 h-5 text-blue-400" />
                   <h2 className="text-lg font-bold text-white">Upcoming Schedule</h2>
-                  <span className="bg-[#18181C] border border-[#27272A] text-zinc-400 text-xs px-2 py-1 rounded-md font-mono">{events.length} events</span>
+                  <span className="bg-[#18181C] border border-[#27272A] text-zinc-400 text-xs px-2 py-1 rounded-md font-mono">
+                    {events.length} events
+                  </span>
                 </div>
-                <button onClick={() => setIsModalOpen(true)} className="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-[0_0_15px_rgba(59,130,246,0.3)]"><Plus className="w-4 h-4" /> Add new</button>
+                <button
+                  onClick={() => setIsModalOpen(true)}
+                  className="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-[0_0_15px_rgba(59,130,246,0.3)]"
+                >
+                  <Plus className="w-4 h-4" /> Add Event
+                </button>
               </div>
+
               <div className="space-y-3 flex-1 overflow-y-auto pr-2 custom-scrollbar">
                 {events.length === 0 ? (
-                  <p className="text-zinc-500 text-sm text-center mt-10">Belum ada jadwal.</p>
+                  <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
+                    <CalendarIcon className="w-10 h-10 mb-2 opacity-20" />
+                    <p className="text-sm">Belum ada event mendatang.</p>
+                  </div>
                 ) : (
                   events.map((ev) => {
                     const d = new Date(ev.start_time!);
-                    const timeStr = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+                    const timeStr = ev.is_all_day
+                      ? 'ALL DAY'
+                      : d.toLocaleTimeString('en-US', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: false,
+                        });
                     return (
-                      <div key={ev.id} className="bg-[#18181C] border border-[#27272A] rounded-xl p-3 flex items-center gap-4 hover:border-zinc-600 transition-all cursor-pointer group">
+                      <div
+                        key={ev.id}
+                        className="bg-[#18181C] border border-[#27272A] rounded-xl p-3 flex items-center gap-4 hover:border-zinc-600 transition-all cursor-pointer group"
+                      >
                         <div className="flex flex-col items-center justify-center w-12 h-12 bg-[#121215] rounded-lg border border-[#27272A] group-hover:border-blue-500/50 transition-colors">
-                          <span className="text-sm font-bold text-white font-mono leading-none">{d.getDate()}</span>
-                          <span className="text-[10px] text-zinc-500 font-bold">{d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}</span>
+                          <span className="text-sm font-bold text-white font-mono leading-none">
+                            {d.getDate()}
+                          </span>
+                          <span className="text-[10px] text-zinc-500 font-bold">
+                            {d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}
+                          </span>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <h3 className="text-sm font-semibold text-zinc-200 truncate group-hover:text-white transition-colors">{ev.title || 'Untitled Event'}</h3>
+                          <h3 className="text-sm font-semibold text-zinc-200 truncate group-hover:text-white transition-colors">
+                            {ev.title || 'Untitled Event'}
+                          </h3>
                           <div className="flex items-center gap-2 mt-1 text-xs text-zinc-400 font-mono">
-                            <Clock className="w-3 h-3" /> {timeStr} <span className="text-zinc-600">•</span> <span className="truncate">{ev.category || 'GENERAL'}</span>
+                            <Clock className="w-3 h-3" /> {timeStr}
+                            <span className="text-zinc-600">•</span>
+                            <span className="truncate">{ev.category || 'GENERAL'}</span>
                           </div>
                         </div>
-                        <div className={`px-3 py-1 rounded-full text-[10px] font-medium ${getStatusStyle(ev.status)}`}>{ev.status || 'Upcoming'}</div>
+                        <div
+                          className={`px-3 py-1 rounded-full text-[10px] font-medium ${getStatusStyle(
+                            ev.status
+                          )}`}
+                        >
+                          {ev.status || 'Upcoming'}
+                        </div>
                       </div>
                     );
                   })
@@ -162,44 +357,69 @@ export default function Dashboard() {
             </div>
           </div>
 
+          {/* DEDICATED TODO LIST AREA */}
           <div className="bg-[#121215] border border-[#27272A] rounded-2xl p-6 shadow-lg">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
+                <ListTodo className="w-5 h-5 text-amber-400" />
                 <h2 className="text-lg font-bold text-white">Task & Todo List</h2>
-                <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono"><span>{tasks.length} tasks pending</span></div>
+                <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono">
+                  <span>{tasks.length} tasks pending</span>
+                </div>
               </div>
-              <button onClick={() => setIsModalOpen(true)} className="bg-transparent border border-[#27272A] hover:bg-[#18181C] text-zinc-300 text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-all"><Plus className="w-4 h-4" /> Add task</button>
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="bg-transparent border border-[#27272A] hover:bg-[#18181C] text-zinc-300 text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-all"
+              >
+                <Plus className="w-4 h-4" /> Add task
+              </button>
             </div>
-            <div className="w-full">
-              <div className="grid grid-cols-12 gap-4 px-3 py-2 text-[10px] font-bold text-zinc-500 tracking-wider font-mono border-b border-[#27272A] mb-2">
-                <div className="col-span-7">TASK</div><div className="col-span-3">CATEGORY</div><div className="col-span-2 text-right">DUE DATE</div>
+
+            {tasks.length === 0 ? (
+              <div className="py-8 text-center text-zinc-500 text-sm">
+                Belum ada todo/task. Tambahkan lewat tombol Add task.
               </div>
-              {tasks.length === 0 ? (
-                <p className="text-zinc-500 text-sm text-center py-4">Belum ada task.</p>
-              ) : (
-                tasks.map((task) => (
-                  <div key={task.id} className="group">
-                    <div className="grid grid-cols-12 gap-4 px-3 py-3 items-center hover:bg-[#18181C] rounded-xl transition-colors cursor-pointer">
-                      <div className="col-span-7 flex items-center gap-3">
-                        <button className="w-5 h-5 rounded-md border border-[#3A4150] group-hover:border-blue-500 transition-colors shrink-0"></button>
-                        <span className="text-sm font-medium text-zinc-300 group-hover:text-white transition-colors">{task.title}</span>
-                      </div>
-                      <div className="col-span-3 flex items-center">
-                        <span className="flex items-center gap-1.5 text-xs text-zinc-400 bg-[#18181C] border border-[#27272A] px-2 py-1 rounded-md">
-                          <span className={`w-1.5 h-1.5 rounded-full ${getCategoryColor(task.category)}`}></span>{task.category || 'GENERAL'}
-                        </span>
-                      </div>
-                      <div className="col-span-2 flex items-center justify-end gap-2">
-                        <span className="text-xs text-zinc-400 font-mono bg-[#18181C] border border-[#27272A] px-2 py-1 rounded-md">
-                          {task.start_time ? new Date(task.start_time).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase() : 'NO DATE'}
-                        </span>
-                        <button className="text-zinc-500 opacity-0 group-hover:opacity-100 transition-opacity"><MoreHorizontal className="w-4 h-4" /></button>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {tasks.map((task) => {
+                  const done =
+                    task.status?.toLowerCase().includes('done') ||
+                    task.status?.toLowerCase().includes('selesai');
+                  return (
+                    <div
+                      key={task.id}
+                      className="p-3 rounded-xl bg-[#18181C] border border-dashed border-[#3A4150] hover:border-zinc-500 transition-colors flex items-start gap-3"
+                    >
+                      <button className="mt-0.5 shrink-0">
+                        {done ? (
+                          <CheckSquare className="w-4 h-4 text-emerald-400" />
+                        ) : (
+                          <Square className="w-4 h-4 text-zinc-500" />
+                        )}
+                      </button>
+                      <div className="flex-1 min-w-0">
+                        <p className={`text-sm font-medium ${done ? 'line-through text-zinc-500' : 'text-zinc-200'}`}>
+                          {task.title}
+                        </p>
+                        <div className="flex items-center gap-2 mt-2 flex-wrap">
+                          <span className="flex items-center gap-1.5 text-[10px] text-zinc-400 bg-[#121215] border border-[#27272A] px-2 py-0.5 rounded-md">
+                            <span className={`w-1.5 h-1.5 rounded-full ${getCategoryColor(task.category)}`} />
+                            {task.category || 'GENERAL'}
+                          </span>
+                          {task.start_time && (
+                            <span className="text-[10px] text-zinc-400 font-mono bg-[#121215] border border-[#27272A] px-2 py-0.5 rounded-md">
+                              {new Date(task.start_time)
+                                .toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                                .toUpperCase()}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))
-              )}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </>
       ) : (

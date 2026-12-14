@@ -30,8 +30,27 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               try {
-                const accent = localStorage.getItem('orbit-accent') || 'blue';
-                document.documentElement.setAttribute('data-accent', accent);
+                const preset = localStorage.getItem('orbit-accent') || 'blue';
+                if (preset === 'custom') {
+                  const custom = localStorage.getItem('orbit-accent-custom');
+                  if (custom && /^#[0-9a-fA-F]{6}$/.test(custom)) {
+                    document.documentElement.setAttribute('data-accent', 'custom');
+                    const adjust = (hex, delta) => {
+                      const m = hex.replace('#','').match(/^([a-f\\d]{2})([a-f\\d]{2})([a-f\\d]{2})$/i);
+                      if (!m) return hex;
+                      const c = (v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2,'0');
+                      return '#' + c(parseInt(m[1],16)+delta) + c(parseInt(m[2],16)+delta) + c(parseInt(m[3],16)+delta);
+                    };
+                    document.documentElement.style.setProperty('--accent-500', custom);
+                    document.documentElement.style.setProperty('--accent-600', adjust(custom, -20));
+                    document.documentElement.style.setProperty('--accent-400', adjust(custom, 40));
+                    document.documentElement.style.setProperty('--accent-cyan', adjust(custom, 80));
+                  } else {
+                    document.documentElement.setAttribute('data-accent', 'blue');
+                  }
+                } else {
+                  document.documentElement.setAttribute('data-accent', preset);
+                }
               } catch (e) {}
             `,
           }}

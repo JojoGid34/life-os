@@ -1,10 +1,44 @@
 import { OAuth2Client } from 'google-auth-library';
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 
-export function getGoogleAuthClient(req: NextRequest, res: NextResponse) {
-  const accessToken = req.cookies.get('gcal_access_token')?.value;
-  const refreshToken = req.cookies.get('gcal_refresh_token')?.value;
-  const expiryDate = req.cookies.get('gcal_expiry_date')?.value;
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
+
+export async function saveTokensToSupabase(tokens: {
+  access_token?: string | null;
+  refresh_token?: string | null;
+  expiry_date?: number | null;
+}) {
+  const payload: any = { id: '1', updated_at: new Date().toISOString() };
+  if (tokens.access_token) payload.access_token = tokens.access_token;
+  if (tokens.refresh_token) payload.refresh_token = tokens.refresh_token;
+  if (tokens.expiry_date) payload.expiry_date = tokens.expiry_date;
+
+  await supabase.from('gcal_tokens').upsert(payload, { onConflict: 'id' });
+}
+
+export async function getGoogleAuthClient(req: NextRequest, res: NextResponse) {
+  let accessToken = req.cookies.get('gcal_access_token')?.value;
+  let refreshToken = req.cookies.get('gcal_refresh_token')?.value;
+  let expiryDate = req.cookies.get('gcal_expiry_date')?.value;
+
+  // Kalau cookie kosong (misal beda device / Vercel), ambil dari Supabase
+  if (!accessToken && !refreshToken) {
+    const { data } = await supabase
+      .from('gcal_tokens')
+      .select('*')
+      .eq('id', '1')
+      .maybeSingle();
+
+    if (data) {
+      accessToken = data.access_token || undefined;
+      refreshToken = data.refresh_token || undefined;
+      expiryDate = data.expiry_date ? String(data.expiry_date) : undefined;
+    }
+  }
 
   const origin = new URL(req.url).origin;
   const oauth2Client = new OAuth2Client(
@@ -19,17 +53,28 @@ export function getGoogleAuthClient(req: NextRequest, res: NextResponse) {
     expiry_date: expiryDate ? parseInt(expiryDate) : undefined,
   });
 
-  // 🛠️ Event listener ini akan otomatis jalan kalau token expired & di-refresh
-  oauth2Client.on('tokens', (tokens) => {
+  oauth2Client.on('tokens', async (tokens) => {
     if (tokens.access_token) {
-      res.cookies.set('gcal_access_token', tokens.access_token, { httpOnly: true, maxAge: 3600 });
+      res.cookies.set('gcal_access_token', tokens.access_token, {
+        httpOnly: true,
+        maxAge: 3600,
+      });
     }
     if (tokens.refresh_token) {
-      res.cookies.set('gcal_refresh_token', tokens.refresh_token, { httpOnly: true, maxAge: 365 * 24 * 60 * 60 });
+      res.cookies.set('gcal_refresh_token', tokens.refresh_token, {
+        httpOnly: true,
+        maxAge: 365 * 24 * 60 * 60,
+      });
     }
     if (tokens.expiry_date) {
-      res.cookies.set('gcal_expiry_date', tokens.expiry_date.toString(), { httpOnly: true, maxAge: 365 * 24 * 60 * 60 });
+      res.cookies.set('gcal_expiry_date', tokens.expiry_date.toString(), {
+        httpOnly: true,
+        maxAge: 365 * 24 * 60 * 60,
+      });
     }
+
+    // Simpan juga ke Supabase biar device lain ikut pakai
+    await saveTokensToSupabase(tokens);
   });
 
   return oauth2Client;
