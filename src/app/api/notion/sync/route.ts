@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { syncNotionToSupabase } from '@/lib/notion-sync';
 
 export const maxDuration = 60;
-export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {

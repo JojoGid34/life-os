@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, connection } from 'next/server';
 import { OAuth2Client } from 'google-auth-library';
 
 export async function GET(req: Request) {
+  await connection();
   const url = new URL(req.url);
   const origin = url.origin; // Otomatis mendeteksi localhost atau link Vercel
 

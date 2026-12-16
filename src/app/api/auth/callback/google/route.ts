@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, connection } from 'next/server';
 import { OAuth2Client } from 'google-auth-library';
 import { saveTokensToSupabase } from '@/lib/google-auth';
 
 export async function GET(req: NextRequest) {
+  await connection();
   const code = req.nextUrl.searchParams.get('code');
   const url = new URL(req.url);
   const origin = url.origin;

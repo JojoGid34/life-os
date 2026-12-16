@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { connection, NextRequest, NextResponse } from 'next/server';
 import { google } from 'googleapis';
 import { createClient } from '@supabase/supabase-js';
 import { getGoogleAuthClient } from '@/lib/google-auth';
@@ -9,6 +9,7 @@ const supabase = createClient(
 );
 
 export async function GET(req: NextRequest) {
+  await connection();
   try {
     const res = new NextResponse();
     const oauth2Client = await getGoogleAuthClient(req, res);

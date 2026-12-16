@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, connection } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
 const supabase = createClient(
@@ -7,6 +7,7 @@ const supabase = createClient(
 );
 
 export async function GET(req: NextRequest) {
+  await connection();
   const cookieToken = req.cookies.get('gcal_access_token')?.value;
   const cookieRefresh = req.cookies.get('gcal_refresh_token')?.value;
   const cookieExpiry = req.cookies.get('gcal_expiry_date')?.value;
