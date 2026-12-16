@@ -34,19 +34,10 @@ export interface Field {
   categoryName: string;
   name: string;
   type:
-    | 'text'
-    | 'long_text'
-    | 'number'
-    | 'select'
-    | 'multi_select'
-    | 'status'
-    | 'date'
-    | 'checkbox'
-    | 'url'
-    | 'email'
-    | 'phone'
-    | 'formula';
+    | 'text' | 'long_text' | 'number' | 'select' | 'multi_select'
+    | 'status' | 'date' | 'checkbox' | 'url' | 'email' | 'phone' | 'formula';
   options?: string[];
+  optionColors?: Record<string, string>;
   formulaType?: 'days_left' | 'grade' | 'custom';
   formulaExpression?: string;
   created_at: string;

@@ -4,28 +4,17 @@ import { db } from './db';
 let isSyncing = false;
 
 export async function syncFromCloud(forceReset = false) {
-  if (isSyncing) {
-    console.log('⏭️ Sync sudah berjalan, skip panggilan ini.');
-    return;
-  }
+  if (isSyncing) return;
   isSyncing = true;
-  console.log('🚀 Mulai sinkronisasi...');
 
   try {
-    // 1. Push items pending
-    const pendingItems = await db.items
-      .filter((item: any) => item.sync_status === 'pending')
-      .toArray();
-
+    // 1. Push pending items (termasuk soft-deleted karena deleted_at ikut terkirim)
+    const pendingItems = await db.items.filter((i: any) => i.sync_status === 'pending').toArray();
     if (pendingItems.length > 0) {
-      const cleanPending = pendingItems.map(({ sync_status, ...rest }) => rest);
-      const { error: pushError } = await supabase.from('items').upsert(cleanPending);
-      if (!pushError) {
-        for (const item of pendingItems) {
-          await db.items.update(item.id, { sync_status: undefined } as any);
-        }
-      } else {
-        console.warn('Gagal push items:', pushError.message);
+      const clean = pendingItems.map(({ sync_status, ...rest }) => rest);
+      const { error } = await supabase.from('items').upsert(clean);
+      if (!error) {
+        for (const it of pendingItems) await db.items.update(it.id, { sync_status: undefined } as any);
       }
     }
 
@@ -35,97 +24,116 @@ export async function syncFromCloud(forceReset = false) {
       for (const c of localCats) {
         await supabase.from('categories').delete().eq('name', c.name).neq('id', c.id);
       }
-      const catPayload = localCats.map((c) => ({
-        id: c.id, name: c.name, color: c.color,
-        gcal_id: c.gcalId || null, created_at: c.created_at,
+      const payload = localCats.map((c) => ({
+        id: c.id, name: c.name, color: c.color, gcal_id: c.gcalId || null, created_at: c.created_at,
       }));
-      const { error: catPushError } = await supabase.from('categories').upsert(catPayload, { onConflict: 'id' });
-      if (catPushError) console.warn('Gagal push categories:', catPushError.message);
+      await supabase.from('categories').upsert(payload, { onConflict: 'id' });
     }
 
-    // 3. Pull items
+    // 3. Push fields (sync custom columns & status options)
+    const localFields = await db.fields.toArray();
+    if (localFields.length > 0) {
+      const payload = localFields.map((f) => ({
+        id: f.id, category_name: f.categoryName, name: f.name, type: f.type,
+        options: f.options || [], option_colors: f.optionColors || {},
+        formula_type: f.formulaType || null, formula_expression: f.formulaExpression || null,
+        created_at: f.created_at,
+      }));
+      await supabase.from('fields').upsert(payload, { onConflict: 'id' });
+    }
+
+    // 4. Pull items (ikut yang soft-deleted, UI yang filter)
     const { data: cloudItems, error: itemsError } = await supabase.from('items').select('*');
     if (itemsError) throw itemsError;
 
     if (cloudItems && cloudItems.length > 0) {
       const pendingIds = new Set(pendingItems.map((i) => i.id));
-      const cleanData = cloudItems
-        .filter((item) => !pendingIds.has(item.id))
-        .map((item) => ({ ...item, is_all_day: item.is_all_day || false }));
+      const clean = cloudItems.filter((i) => !pendingIds.has(i.id)).map((i) => ({ ...i, is_all_day: i.is_all_day || false }));
 
       if (forceReset) {
         const pendingNow = await db.items.filter((i: any) => i.sync_status === 'pending').toArray();
-        const pendingNowIds = new Set(pendingNow.map((i) => i.id));
-        const localItems = await db.items.toArray();
-        const toDelete = localItems.filter((i) => !pendingNowIds.has(i.id)).map((i) => i.id);
+        const pendingIdsNow = new Set(pendingNow.map((i) => i.id));
+        const localAll = await db.items.toArray();
+        const toDelete = localAll.filter((i) => !pendingIdsNow.has(i.id)).map((i) => i.id);
         if (toDelete.length > 0) await db.items.bulkDelete(toDelete);
       }
-
-      await db.items.bulkPut(cleanData);
+      await db.items.bulkPut(clean);
     }
 
-    // 4. Pull categories
-    const { data: cloudCats, error: catError } = await supabase.from('categories').select('*');
-    if (!catError && cloudCats && cloudCats.length > 0) {
-      const mapped = cloudCats.map((c) => ({
+    // 5. Pull categories
+    const { data: cloudCats } = await supabase.from('categories').select('*');
+    if (cloudCats && cloudCats.length > 0) {
+      await db.categories.bulkPut(cloudCats.map((c) => ({
         id: c.id, name: c.name, color: c.color || '#3B82F6',
-        gcalId: c.gcal_id || undefined,
-        created_at: c.created_at || new Date().toISOString(),
-      }));
-      await db.categories.bulkPut(mapped);
+        gcalId: c.gcal_id || undefined, created_at: c.created_at || new Date().toISOString(),
+      })));
     }
-  } catch (error) {
-    console.error('💥 Gagal sinkronisasi:', error);
+
+    // 6. Pull fields
+    const { data: cloudFields } = await supabase.from('fields').select('*');
+    if (cloudFields && cloudFields.length > 0) {
+      await db.fields.bulkPut(cloudFields.map((f) => ({
+        id: f.id, categoryName: f.category_name, name: f.name, type: f.type,
+        options: f.options || [], optionColors: f.option_colors || {},
+        formulaType: f.formula_type || undefined,
+        formulaExpression: f.formula_expression || undefined,
+        created_at: f.created_at || new Date().toISOString(),
+      })));
+    }
+  } catch (e) {
+    console.error('Sync error:', e);
   } finally {
     isSyncing = false;
   }
 }
 
-// 🔥 Cross-device live sync: setiap perubahan di Supabase → langsung masuk Dexie
 export function subscribeRealtimeSync() {
   const channel = supabase
     .channel('orbit-realtime-sync')
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'items' },
-      async (payload) => {
-        try {
-          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-            const remote = payload.new as any;
-            const local = await db.items.get(remote.id);
-            if (local?.sync_status === 'pending') return; // jangan timpa editan lokal
-            await db.items.put({ ...remote, is_all_day: remote.is_all_day || false });
-          } else if (payload.eventType === 'DELETE') {
-            const old = payload.old as any;
-            await db.items.delete(old.id);
-          }
-        } catch (err) {
-          console.warn('Realtime apply error:', err);
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'items' }, async (payload) => {
+      try {
+        if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+          const remote = payload.new as any;
+          const local = await db.items.get(remote.id);
+          if (local?.sync_status === 'pending') return;
+          await db.items.put({ ...remote, is_all_day: remote.is_all_day || false });
+        } else if (payload.eventType === 'DELETE') {
+          await db.items.delete((payload.old as any).id);
         }
-      }
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'categories' },
-      async (payload) => {
-        try {
-          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-            const remote = payload.new as any;
-            await db.categories.put({
-              id: remote.id, name: remote.name, color: remote.color || '#3B82F6',
-              gcalId: remote.gcal_id || undefined,
-              created_at: remote.created_at || new Date().toISOString(),
-            });
-          } else if (payload.eventType === 'DELETE') {
-            const old = payload.old as any;
-            await db.categories.delete(old.id);
-          }
-        } catch (err) {
-          console.warn('Realtime categories error:', err);
+      } catch {}
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, async (payload) => {
+      try {
+        if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+          const r = payload.new as any;
+          await db.categories.put({ id: r.id, name: r.name, color: r.color || '#3B82F6', gcalId: r.gcal_id || undefined, created_at: r.created_at });
+        } else if (payload.eventType === 'DELETE') {
+          await db.categories.delete((payload.old as any).id);
         }
-      }
-    )
+      } catch {}
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'fields' }, async (payload) => {
+      try {
+        if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+          const f = payload.new as any;
+          await db.fields.put({
+            id: f.id, categoryName: f.category_name, name: f.name, type: f.type,
+            options: f.options || [], optionColors: f.option_colors || {},
+            formulaType: f.formula_type || undefined, formulaExpression: f.formula_expression || undefined,
+            created_at: f.created_at,
+          });
+        } else if (payload.eventType === 'DELETE') {
+          await db.fields.delete((payload.old as any).id);
+        }
+      } catch {}
+    })
     .subscribe();
 
   return channel;
+}
+
+export async function softDeleteItem(id: string) {
+  const now = new Date().toISOString();
+  await db.items.update(id, { deleted_at: now, updated_at: now, sync_status: 'pending' } as any);
+  syncFromCloud();
 }

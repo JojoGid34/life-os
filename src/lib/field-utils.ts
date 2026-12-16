@@ -1,4 +1,5 @@
 import type { Field, Item } from './db';
+import type React from 'react';
 
 const PILL_PALETTE = [
   'bg-amber-900/60 text-amber-200 border-amber-700/50',
@@ -189,4 +190,43 @@ export function formatMetadataValue(val: any): string {
   if (Array.isArray(val)) return val.join(', ');
   if (typeof val === 'boolean') return val ? 'Yes' : 'No';
   return String(val);
+}
+
+export const STATUS_DEFAULT_COLORS: Record<string, string> = {
+  'Not Started': '#F59E0B',
+  'In Progress': '#EAB308',
+  'Done': '#10B981',
+  'Cancelled': '#F43F5E',
+  'STUDIED ✓': '#06B6D4',
+  'NOT STUDIED': '#F59E0B',
+};
+
+export function hexToRgb(hex: string) {
+  const m = hex.replace('#', '').match(/^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i);
+  if (!m) return null;
+  return { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
+}
+
+export function resolvePillStyle(
+  label: string,
+  colorMap?: Record<string, string>,
+  statusMode = false
+): React.CSSProperties | undefined {
+  const color = colorMap?.[label] || (statusMode ? STATUS_DEFAULT_COLORS[label] : undefined);
+  if (!color) return undefined;
+  const rgb = hexToRgb(color);
+  if (!rgb) return undefined;
+  return {
+    backgroundColor: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.18)`,
+    borderColor: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.55)`,
+    color,
+  };
+}
+
+export function toTimeInputValue(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  if (d.getHours() === 0 && d.getMinutes() === 0) return '';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }

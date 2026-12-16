@@ -40,16 +40,17 @@ export default function AddEventModal({ isOpen, onClose }: { isOpen: boolean; on
       }
     }
 
+    const isEvent = !!date;
     const newItem = {
       id: uuidv4(),
-      title: title,
-      type: ((time || isAllDay) ? 'event' : 'task') as 'event' | 'task',
-      category: category,
+      title,
+      type: (isEvent ? 'event' : 'task') as 'event' | 'task',
+      category,
       status: 'Not Started',
       priority: 'Medium',
-      start_time: start_time,
-      end_time: end_time,
-      is_all_day: isAllDay || !time, // Set flag All Day
+      start_time,
+      end_time,
+      is_all_day: isAllDay || (isEvent && !time),
       metadata: { Notes: notes },
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),

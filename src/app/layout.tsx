@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import RealtimeSync from '@/components/RealtimeSync';
+import SearchPalette from '@/components/SearchPalette';
 
 // Load font
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
@@ -64,6 +65,7 @@ export default function RootLayout({
         </div>
 
         <RealtimeSync/>
+        <SearchPalette/>
         {children}
         
         {/* Script Service Worker */}

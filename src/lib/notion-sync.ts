@@ -55,9 +55,7 @@ export async function syncNotionToSupabase(options?: { forceOverwrite?: boolean;
     { id: process.env.NOTION_DB_TRAININGS, category: 'TRAININGS' },
   ];
 
-  const result: NotionSyncResult = {
-    inserted: 0, updated: 0, skipped: 0, errors: [], perCategory: [],
-  };
+  const result: NotionSyncResult = { inserted: 0, updated: 0, skipped: 0, errors: [], perCategory: [] };
 
   for (const db of databases) {
     if (!db.id) continue;
@@ -90,7 +88,8 @@ export async function syncNotionToSupabase(options?: { forceOverwrite?: boolean;
             else metadata[key] = value;
           }
 
-          const itemType = dateProp?.start ? 'event' : 'task';
+          // 🔥 FIX: Semua item Notion = event (bukan task)
+          const itemType = 'event';
           const notionEditedAt = new Date((page as any).last_edited_time).getTime();
 
           const { data: existing } = await supabase
@@ -99,7 +98,6 @@ export async function syncNotionToSupabase(options?: { forceOverwrite?: boolean;
             .eq('notion_id', page.id)
             .maybeSingle();
 
-          // 🔥 Smart conflict: kalau Orbit diedit lebih baru, skip
           if (existing && !options?.forceOverwrite && existing.updated_at) {
             const orbitTime = new Date(existing.updated_at).getTime();
             if (orbitTime > notionEditedAt) {

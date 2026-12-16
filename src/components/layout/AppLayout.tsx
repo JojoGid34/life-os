@@ -24,7 +24,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       
       {/* Konten Utama */}
       <main className="flex-1 overflow-y-auto custom-scrollbar relative z-10 pb-20 lg:pb-0">
-        <div className="max-w-[1600px] mx-auto p-4 md:p-8">
+        <div className="max-w-[2200px] mx-auto p-4 md:p-8">
           {children}
         </div>
       </main>

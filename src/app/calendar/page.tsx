@@ -6,7 +6,7 @@ import { db, Item } from '@/lib/db';
 import { syncFromCloud } from '@/lib/sync';
 import {
   ChevronLeft, ChevronRight, Plus, Clock, X, MapPin, CheckCircle2,
-  Calendar as CalendarIcon, ListTodo, CheckSquare, Square
+  ListTodo, CheckSquare, Square,
 } from 'lucide-react';
 import AddEventModal from '@/components/AddEventModal';
 import AppLayout from '@/components/layout/AppLayout';
@@ -50,11 +50,13 @@ export default function CalendarPage() {
   const [view, setView] = useState<'day' | '3-day' | 'week'>('week');
   const [showTodos, setShowTodos] = useState(true);
   const [now, setNow] = useState<Date | null>(null);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const scrolledOnce = useRef(false);
 
-  const items = useLiveQuery(() => db.items.toArray()) || [];
+  // Filter deleted
+  const items = useLiveQuery(() => db.items.filter((i) => !i.deleted_at).toArray()) || [];
 
   useEffect(() => {
     setMounted(true);
@@ -66,7 +68,6 @@ export default function CalendarPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // Auto-scroll ke jam sekarang (sekali saat load)
   useEffect(() => {
     if (!mounted || !now || !scrollRef.current || scrolledOnce.current) return;
     const targetTop = Math.max(0, (now.getHours() - 1) * PIXELS_PER_HOUR);
@@ -84,7 +85,6 @@ export default function CalendarPage() {
         return d;
       });
     }
-    // week: Senin - Minggu
     const day = baseDate.getDay();
     const distToMonday = day === 0 ? -6 : 1 - day;
     const monday = startOfDay(baseDate);
@@ -106,7 +106,6 @@ export default function CalendarPage() {
     });
   }, [items, visibleDays]);
 
-  // Pisahkan Event, All-Day Event, dan Todo bertanggal
   const timedEvents = useMemo(
     () => allItemsInRange.filter((i) => i.type !== 'task' && i.type !== 'note' && !i.is_all_day),
     [allItemsInRange]
@@ -120,9 +119,8 @@ export default function CalendarPage() {
     [allItemsInRange]
   );
 
-  // Todo tanpa tanggal (area khusus Todo List)
   const undatedTodos = useMemo(
-    () => items.filter((i) => (i.type === 'task' || !i.start_time) && i.type !== 'event' && i.type !== 'note'),
+    () => items.filter((i) => i.type === 'task'),
     [items]
   );
 
@@ -168,7 +166,6 @@ export default function CalendarPage() {
     (i) => i.start_time && i.type !== 'task' && i.type !== 'note' && isSameDay(new Date(i.start_time), selectedDate)
   );
 
-  // Hitung total jam event di hari terpilih
   const hoursPlanned = selectedDayEvents.reduce((acc, ev) => {
     if (!ev.start_time) return acc;
     const s = new Date(ev.start_time).getTime();
@@ -180,181 +177,183 @@ export default function CalendarPage() {
     <AppLayout>
       <div className="flex gap-6 h-[calc(100vh-100px)] min-h-[600px]">
 
-        {/* ================= INSPECTOR PANEL KIRI ================= */}
-        <aside className="hidden xl:flex w-[280px] shrink-0 flex-col bg-[#121215] border border-[#27272A] rounded-2xl overflow-y-auto custom-scrollbar">
-          <div className="p-5 border-b border-[#27272A]">
-            <h2 className="text-sm font-semibold text-zinc-300 mb-4">Your calendar</h2>
-            <div className="bg-[#18181C] border border-[#27272A] rounded-xl p-4">
-              <p className="text-[10px] font-bold text-zinc-500 tracking-wider font-mono mb-1">
-                {selectedDate.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase()}
-              </p>
-              <div className="flex items-baseline gap-2 mb-2">
-                <span className="text-3xl font-bold text-white font-mono">{selectedDate.getDate()}</span>
-                <span className="text-sm text-zinc-400 font-medium">
-                  {selectedDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+        {/* ================= INSPECTOR PANEL KIRI (COLLAPSIBLE) ================= */}
+        {inspectorOpen && (
+          <aside className="hidden xl:flex w-[280px] shrink-0 flex-col bg-[#121215] border border-[#27272A] rounded-2xl overflow-y-auto custom-scrollbar">
+            <div className="p-5 border-b border-[#27272A]">
+              <h2 className="text-sm font-semibold text-zinc-300 mb-4">Your calendar</h2>
+              <div className="bg-[#18181C] border border-[#27272A] rounded-xl p-4">
+                <p className="text-[10px] font-bold text-zinc-500 tracking-wider font-mono mb-1">
+                  {selectedDate.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase()}
+                </p>
+                <div className="flex items-baseline gap-2 mb-2">
+                  <span className="text-3xl font-bold text-white font-mono">{selectedDate.getDate()}</span>
+                  <span className="text-sm text-zinc-400 font-medium">
+                    {selectedDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-500">
+                  {selectedDayEvents.length} events <span className="mx-1">•</span>{' '}
+                  {hoursPlanned.toFixed(1)} hours planned
+                </p>
+              </div>
+            </div>
+
+            {/* Mini Month Picker */}
+            <div className="p-5 border-b border-[#27272A]">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-sm font-semibold text-zinc-300">
+                  {baseDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
                 </span>
               </div>
-              <p className="text-xs text-zinc-500">
-                {selectedDayEvents.length} events <span className="mx-1">•</span>{' '}
-                {hoursPlanned.toFixed(1)} hours planned
-              </p>
-            </div>
-          </div>
-
-          {/* Mini Month Picker */}
-          <div className="p-5 border-b border-[#27272A]">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-semibold text-zinc-300">
-                {baseDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-              </span>
-            </div>
-            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-mono mb-1">
-              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
-                <div key={i} className="text-zinc-600 py-1">{d}</div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 gap-1 text-center">
-              {Array.from({ length: 35 }).map((_, idx) => {
-                const firstDay = new Date(baseDate.getFullYear(), baseDate.getMonth(), 1).getDay();
-                const dayNum = idx - firstDay + 1;
-                const daysInMonth = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, 0).getDate();
-                if (dayNum < 1 || dayNum > daysInMonth) return <div key={idx} />;
-
-                const cellDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), dayNum);
-                const isSelected = isSameDay(cellDate, baseDate);
-                const isToday = cellDate.toDateString() === todayStr;
-                const hasEvent = items.some(
-                  (i) => i.start_time && isSameDay(new Date(i.start_time), cellDate)
-                );
-
-                return (
-                  <button
-                    key={idx}
-                    onClick={() => setBaseDate(cellDate)}
-                    className={`relative w-6 h-6 mx-auto flex items-center justify-center rounded-full text-[11px] font-mono transition-colors ${
-                      isSelected
-                        ? 'bg-blue-500 text-white font-bold'
-                        : isToday
-                        ? 'border border-blue-500/60 text-blue-400'
-                        : 'text-zinc-400 hover:bg-[#18181C]'
-                    }`}
-                  >
-                    {dayNum}
-                    {hasEvent && !isSelected && (
-                      <span className="absolute bottom-0 w-1 h-1 rounded-full bg-blue-400" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Event Details Inspector */}
-          <div className="p-5 border-b border-[#27272A] flex-1">
-            <h3 className="text-sm font-semibold text-white mb-3">Event Details</h3>
-            {selectedEvent ? (
-              <>
-                <h4 className="text-base font-bold text-white mb-1">{selectedEvent.title}</h4>
-                <p className="text-xs text-zinc-400 mb-3">
-                  {selectedEvent.start_time
-                    ? new Date(selectedEvent.start_time).toLocaleDateString('en-US', {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                      })
-                    : '-'}
-                </p>
-                <div className="flex items-center gap-2 text-xs text-zinc-300 font-mono mb-4 bg-[#18181C] border border-[#27272A] rounded-lg px-2 py-1.5">
-                  <Clock className="w-3.5 h-3.5 text-blue-400" />
-                  {selectedEvent.is_all_day
-                    ? 'All Day'
-                    : selectedEvent.start_time
-                    ? new Date(selectedEvent.start_time).toLocaleTimeString('en-US', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        hour12: false,
-                      })
-                    : '-'}
-                  {selectedEvent.end_time && !selectedEvent.is_all_day
-                    ? ` - ${new Date(selectedEvent.end_time).toLocaleTimeString('en-US', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        hour12: false,
-                      })}`
-                    : ''}
-                </div>
-
-                <div className="mb-4">
-                  <p className="text-[10px] font-bold text-zinc-500 tracking-wider mb-1 font-mono">CATEGORY</p>
-                  <div className="flex items-center gap-2 bg-[#18181C] border border-[#27272A] px-3 py-2 rounded-lg text-xs text-zinc-200">
-                    <span className="w-2 h-2 rounded-full bg-blue-400" />
-                    {selectedEvent.category || 'GENERAL'}
-                  </div>
-                </div>
-
-                {selectedEvent.metadata?.Notes && (
-                  <div className="mb-4">
-                    <p className="text-[10px] font-bold text-zinc-500 tracking-wider mb-1 font-mono">NOTES</p>
-                    <div className="bg-[#18181C] border border-[#27272A] p-3 rounded-lg text-xs text-zinc-300 whitespace-pre-wrap">
-                      {selectedEvent.metadata.Notes}
-                    </div>
-                  </div>
-                )}
-
-                {selectedEvent.metadata?.Location && (
-                  <div className="flex items-center gap-2 text-xs text-zinc-400 mb-4">
-                    <MapPin className="w-3.5 h-3.5 text-zinc-500" />
-                    {selectedEvent.metadata.Location}
-                  </div>
-                )}
-              </>
-            ) : (
-              <p className="text-xs text-zinc-500">Klik salah satu event di kalender untuk melihat detailnya.</p>
-            )}
-          </div>
-
-          {/* Dedicated Todo List Area */}
-          <div className="p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <ListTodo className="w-4 h-4 text-amber-400" />
-                <h3 className="text-sm font-semibold text-white">Todo List</h3>
+              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-mono mb-1">
+                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                  <div key={i} className="text-zinc-600 py-1">{d}</div>
+                ))}
               </div>
-              <span className="text-[10px] font-mono text-zinc-500">{undatedTodos.length}</span>
-            </div>
-            <div className="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
-              {undatedTodos.length === 0 ? (
-                <p className="text-xs text-zinc-500">Belum ada todo tanpa tanggal.</p>
-              ) : (
-                undatedTodos.slice(0, 8).map((todo) => {
-                  const done = todo.status?.toLowerCase().includes('done') || todo.status?.toLowerCase().includes('selesai');
-                  return (
-                    <div
-                      key={todo.id}
-                      className="flex items-start gap-2 p-2 rounded-lg bg-[#18181C] border border-dashed border-[#3A4150] hover:border-zinc-500 transition-colors cursor-pointer"
-                      onClick={() => openDetail(todo)}
-                    >
-                      {done ? (
-                        <CheckSquare className="w-3.5 h-3.5 text-emerald-400 mt-0.5 shrink-0" />
-                      ) : (
-                        <Square className="w-3.5 h-3.5 text-zinc-500 mt-0.5 shrink-0" />
-                      )}
-                      <span className={`text-xs ${done ? 'line-through text-zinc-500' : 'text-zinc-300'}`}>
-                        {todo.title}
-                      </span>
-                    </div>
+              <div className="grid grid-cols-7 gap-1 text-center">
+                {Array.from({ length: 35 }).map((_, idx) => {
+                  const firstDay = new Date(baseDate.getFullYear(), baseDate.getMonth(), 1).getDay();
+                  const dayNum = idx - firstDay + 1;
+                  const daysInMonth = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, 0).getDate();
+                  if (dayNum < 1 || dayNum > daysInMonth) return <div key={idx} />;
+
+                  const cellDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), dayNum);
+                  const isSelected = isSameDay(cellDate, baseDate);
+                  const isToday = cellDate.toDateString() === todayStr;
+                  const hasEvent = items.some(
+                    (i) => i.start_time && isSameDay(new Date(i.start_time), cellDate)
                   );
-                })
+
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => setBaseDate(cellDate)}
+                      className={`relative w-6 h-6 mx-auto flex items-center justify-center rounded-full text-[11px] font-mono transition-colors ${
+                        isSelected
+                          ? 'bg-blue-500 text-white font-bold'
+                          : isToday
+                          ? 'border border-blue-500/60 text-blue-400'
+                          : 'text-zinc-400 hover:bg-[#18181C]'
+                      }`}
+                    >
+                      {dayNum}
+                      {hasEvent && !isSelected && (
+                        <span className="absolute bottom-0 w-1 h-1 rounded-full bg-blue-400" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Event Details */}
+            <div className="p-5 border-b border-[#27272A] flex-1">
+              <h3 className="text-sm font-semibold text-white mb-3">Event Details</h3>
+              {selectedEvent ? (
+                <>
+                  <h4 className="text-base font-bold text-white mb-1">{selectedEvent.title}</h4>
+                  <p className="text-xs text-zinc-400 mb-3">
+                    {selectedEvent.start_time
+                      ? new Date(selectedEvent.start_time).toLocaleDateString('en-US', {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric',
+                        })
+                      : '-'}
+                  </p>
+                  <div className="flex items-center gap-2 text-xs text-zinc-300 font-mono mb-4 bg-[#18181C] border border-[#27272A] rounded-lg px-2 py-1.5">
+                    <Clock className="w-3.5 h-3.5 text-blue-400" />
+                    {selectedEvent.is_all_day
+                      ? 'All Day'
+                      : selectedEvent.start_time
+                      ? new Date(selectedEvent.start_time).toLocaleTimeString('en-US', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: false,
+                        })
+                      : '-'}
+                    {selectedEvent.end_time && !selectedEvent.is_all_day
+                      ? ` - ${new Date(selectedEvent.end_time).toLocaleTimeString('en-US', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: false,
+                        })}`
+                      : ''}
+                  </div>
+
+                  <div className="mb-4">
+                    <p className="text-[10px] font-bold text-zinc-500 tracking-wider mb-1 font-mono">CATEGORY</p>
+                    <div className="flex items-center gap-2 bg-[#18181C] border border-[#27272A] px-3 py-2 rounded-lg text-xs text-zinc-200">
+                      <span className="w-2 h-2 rounded-full bg-blue-400" />
+                      {selectedEvent.category || 'GENERAL'}
+                    </div>
+                  </div>
+
+                  {selectedEvent.metadata?.Notes && (
+                    <div className="mb-4">
+                      <p className="text-[10px] font-bold text-zinc-500 tracking-wider mb-1 font-mono">NOTES</p>
+                      <div className="bg-[#18181C] border border-[#27272A] p-3 rounded-lg text-xs text-zinc-300 whitespace-pre-wrap">
+                        {selectedEvent.metadata.Notes}
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedEvent.metadata?.Location && (
+                    <div className="flex items-center gap-2 text-xs text-zinc-400 mb-4">
+                      <MapPin className="w-3.5 h-3.5 text-zinc-500" />
+                      {selectedEvent.metadata.Location}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs text-zinc-500">Klik salah satu event di kalender untuk melihat detailnya.</p>
               )}
             </div>
-          </div>
 
-          <div className="p-5 pt-0">
-            <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3 flex items-center gap-2 text-emerald-400 text-xs font-medium">
-              <CheckCircle2 className="w-4 h-4" /> Google Calendar • Synced
+            {/* Todo List */}
+            <div className="p-5">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <ListTodo className="w-4 h-4 text-amber-400" />
+                  <h3 className="text-sm font-semibold text-white">Todo List</h3>
+                </div>
+                <span className="text-[10px] font-mono text-zinc-500">{undatedTodos.length}</span>
+              </div>
+              <div className="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
+                {undatedTodos.length === 0 ? (
+                  <p className="text-xs text-zinc-500">Belum ada todo.</p>
+                ) : (
+                  undatedTodos.slice(0, 8).map((todo) => {
+                    const done = todo.status?.toLowerCase().includes('done') || todo.status?.toLowerCase().includes('selesai');
+                    return (
+                      <div
+                        key={todo.id}
+                        className="flex items-start gap-2 p-2 rounded-lg bg-[#18181C] border border-dashed border-[#3A4150] hover:border-zinc-500 transition-colors cursor-pointer"
+                        onClick={() => openDetail(todo)}
+                      >
+                        {done ? (
+                          <CheckSquare className="w-3.5 h-3.5 text-emerald-400 mt-0.5 shrink-0" />
+                        ) : (
+                          <Square className="w-3.5 h-3.5 text-zinc-500 mt-0.5 shrink-0" />
+                        )}
+                        <span className={`text-xs ${done ? 'line-through text-zinc-500' : 'text-zinc-300'}`}>
+                          {todo.title}
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
-          </div>
-        </aside>
+
+            <div className="p-5 pt-0">
+              <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3 flex items-center gap-2 text-emerald-400 text-xs font-medium">
+                <CheckCircle2 className="w-4 h-4" /> Google Calendar • Synced
+              </div>
+            </div>
+          </aside>
+        )}
 
         {/* ================= MAIN CALENDAR AREA ================= */}
         <div className="flex-1 flex flex-col min-w-0 bg-[#121215] border border-[#27272A] rounded-2xl overflow-hidden">
@@ -388,6 +387,15 @@ export default function CalendarPage() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
+              {/* Toggle inspector panel */}
+              <button
+                onClick={() => setInspectorOpen((o) => !o)}
+                className="hidden xl:flex p-2 bg-[#18181C] border border-[#27272A] hover:border-blue-500/40 rounded-xl text-zinc-400 hover:text-white transition-colors"
+                title={inspectorOpen ? 'Sembunyikan panel kiri' : 'Tampilkan panel kiri'}
+              >
+                {inspectorOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+
               {/* View Switcher */}
               <div className="flex bg-[#18181C] border border-[#27272A] p-1 rounded-xl">
                 {(['day', '3-day', 'week'] as const).map((v) => (
@@ -481,7 +489,7 @@ export default function CalendarPage() {
 
               {/* Grid 24 Jam */}
               <div className="flex flex-1 relative">
-                {/* Kolom Label Jam 00:00 - 23:59 */}
+                {/* Kolom Label Jam */}
                 <div className="w-16 shrink-0 border-r border-[#27272A] bg-[#121215] z-10">
                   {Array.from({ length: HOURS }).map((_, i) => (
                     <div key={i} className="relative" style={{ height: PIXELS_PER_HOUR }}>
@@ -494,7 +502,6 @@ export default function CalendarPage() {
 
                 {/* Kolom Hari */}
                 <div className="flex-1 relative flex">
-                  {/* Garis Horizontal */}
                   <div className="absolute inset-0 flex flex-col pointer-events-none">
                     {Array.from({ length: HOURS }).map((_, i) => (
                       <div
@@ -505,33 +512,16 @@ export default function CalendarPage() {
                     ))}
                   </div>
 
-                  {/* Garis Waktu Sekarang */}
-                  {visibleDays.some((d) => d.toDateString() === todayStr) && (
-                    <div
-                      className="absolute left-0 right-0 z-20 flex items-center pointer-events-none"
-                      style={{ top: `${nowTop}px` }}
-                    >
-                      <div className="w-14 text-right pr-1">
-                        <span className="text-[9px] font-bold bg-blue-500 text-white px-1.5 py-0.5 rounded-full font-mono shadow-[0_0_10px_rgba(59,130,246,0.6)]">
-                          {nowLabel}
-                        </span>
-                      </div>
-                      <div className="flex-1 h-[1.5px] bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
-                    </div>
-                  )}
-
                   {visibleDays.map((day, colIndex) => {
                     const dayTimed = timedEvents.filter((e) => isSameDay(new Date(e.start_time!), day));
                     const dayTodos = showTodos
                       ? todoWithDate.filter((e) => isSameDay(new Date(e.start_time!), day))
                       : [];
 
-                    // Sort berdasarkan start
                     dayTimed.sort(
                       (a, b) => new Date(a.start_time!).getTime() - new Date(b.start_time!).getTime()
                     );
 
-                    // Hitung overlap cascading
                     type Placed = { ev: Item; top: number; height: number; col: number; totalCols: number };
                     const placed: Placed[] = [];
                     const clusters: Item[][] = [];
@@ -567,13 +557,7 @@ export default function CalendarPage() {
                         const top = (startDate.getHours() + startDate.getMinutes() / 60) * PIXELS_PER_HOUR;
                         const diffHours = (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60);
                         const height = Math.max(diffHours * PIXELS_PER_HOUR, 26);
-                        placed.push({
-                          ev,
-                          top,
-                          height,
-                          col: idx,
-                          totalCols: cluster.length,
-                        });
+                        placed.push({ ev, top, height, col: idx, totalCols: cluster.length });
                       });
                     }
 
@@ -618,7 +602,6 @@ export default function CalendarPage() {
                           );
                         })}
 
-                        {/* Todo bertanggal dengan style berbeda */}
                         {dayTodos.map((todo, idx) => {
                           const d = new Date(todo.start_time!);
                           const top = (d.getHours() + d.getMinutes() / 60) * PIXELS_PER_HOUR;
@@ -640,6 +623,24 @@ export default function CalendarPage() {
                     );
                   })}
                 </div>
+
+                {/* ==== NOW INDICATOR (aligned: badge di kolom label, line mulai dari day columns) ==== */}
+                {visibleDays.some((d) => d.toDateString() === todayStr) && (
+                  <div
+                    className="absolute left-0 right-0 z-20 flex items-center pointer-events-none"
+                    style={{ top: `${nowTop}px` }}
+                  >
+                    <div className="w-16 flex justify-end pr-1">
+                      <span className="text-[9px] font-bold bg-blue-500 text-white px-1.5 py-0.5 rounded-full font-mono shadow-[0_0_10px_rgba(59,130,246,0.6)]">
+                        {nowLabel}
+                      </span>
+                    </div>
+                    <div className="flex-1 flex items-center">
+                      <div className="w-2 h-2 rounded-full bg-blue-500 -ml-1 shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
+                      <div className="flex-1 h-[1.5px] bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

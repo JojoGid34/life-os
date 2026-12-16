@@ -7,7 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 export default function AddCategoryModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [name, setName] = useState('');
-  const [color, setColor] = useState('#A855F7');
+  const [color, setColor] = useState('#3B82F6');
   const [isLoading, setIsLoading] = useState(false);
 
   if (!isOpen) return null;
@@ -67,7 +67,7 @@ export default function AddCategoryModal({ isOpen, onClose }: { isOpen: boolean;
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Misal: PROJECTS"
-              className="w-full bg-[#181C26] border border-[#262B3A] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-purple-500"
+              className="w-full bg-[#181C26] border border-[#262B3A] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
               autoFocus
             />
           </div>
@@ -82,7 +82,7 @@ export default function AddCategoryModal({ isOpen, onClose }: { isOpen: boolean;
             />
           </div>
 
-          <button type="submit" disabled={isLoading} className="w-full bg-purple-600 hover:bg-purple-500 text-white font-semibold py-2.5 rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50">
+          <button type="submit" disabled={isLoading} className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50">
             {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
             {isLoading ? 'Membuat Kalender...' : 'Buat Tabel'}
           </button>

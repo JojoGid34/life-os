@@ -18,53 +18,30 @@ const databases = [
   { id: process.env.NOTION_DB_TRAININGS, category: "TRAININGS" },
 ];
 
-// 🛠️ FUNGSI SUPER: Membedah 100% Tipe Data Notion
 function parseNotionProperty(prop: any) {
   if (!prop || !prop.type) return null;
-  
   switch (prop.type) {
-    case "title": 
-      return prop.title.map((t: any) => t.plain_text).join("");
-    case "rich_text": 
-      return prop.rich_text.map((t: any) => t.plain_text).join("");
-    case "number": 
-      return prop.number; // Tetap angka
-    case "checkbox": 
-      return prop.checkbox; // True/False
-    case "url": 
-      return prop.url;
-    case "email": 
-      return prop.email;
-    case "phone_number": 
-      return prop.phone_number;
-    case "select": 
-      return prop.select?.name || null;
-    case "status": 
-      return prop.status?.name || null;
-    case "multi_select": 
-      return prop.multi_select.map((s: any) => s.name); // Array of strings
-    case "date": 
-      return { start: prop.date?.start, end: prop.date?.end, time_zone: prop.date?.time_zone }; 
-    case "people": 
-      return prop.people.map((p: any) => p.name || p.id);
-    case "files": 
-      return prop.files.map((f: any) => f.name || f.external?.url || f.file?.url);
-    case "relation": 
-      return prop.relation.map((r: any) => r.id);
-    case "formula": 
-      return prop.formula?.string || prop.formula?.number || prop.formula?.boolean || null;
-    case "rollup": 
-      return prop.rollup?.number || prop.rollup?.string || null;
-    case "created_time": 
-      return prop.created_time;
-    case "created_by": 
-      return prop.created_by?.name || prop.created_by?.id;
-    case "last_edited_time": 
-      return prop.last_edited_time;
-    case "last_edited_by": 
-      return prop.last_edited_by?.name || prop.last_edited_by?.id;
-    default: 
-      return null;
+    case "title": return prop.title.map((t: any) => t.plain_text).join("");
+    case "rich_text": return prop.rich_text.map((t: any) => t.plain_text).join("");
+    case "number": return prop.number;
+    case "checkbox": return prop.checkbox;
+    case "url": return prop.url;
+    case "email": return prop.email;
+    case "phone_number": return prop.phone_number;
+    case "select": return prop.select?.name || null;
+    case "status": return prop.status?.name || null;
+    case "multi_select": return prop.multi_select.map((s: any) => s.name);
+    case "date": return { start: prop.date?.start, end: prop.date?.end, time_zone: prop.date?.time_zone };
+    case "people": return prop.people.map((p: any) => p.name || p.id);
+    case "files": return prop.files.map((f: any) => f.name || f.external?.url || f.file?.url);
+    case "relation": return prop.relation.map((r: any) => r.id);
+    case "formula": return prop.formula?.string || prop.formula?.number || prop.formula?.boolean || null;
+    case "rollup": return prop.rollup?.number || prop.rollup?.string || null;
+    case "created_time": return prop.created_time;
+    case "created_by": return prop.created_by?.name || prop.created_by?.id;
+    case "last_edited_time": return prop.last_edited_time;
+    case "last_edited_by": return prop.last_edited_by?.name || prop.last_edited_by?.id;
+    default: return null;
   }
 }
 
@@ -74,44 +51,34 @@ async function migrate() {
   for (const db of databases) {
     if (!db.id) continue;
     console.log(`\n📦 Menyedot database: ${db.category}...`);
-    
+
     let hasMore = true;
     let nextCursor: string | undefined = undefined;
 
     while (hasMore) {
       const response: any = await notion.dataSources.query({
-        data_source_id: db.id, 
+        data_source_id: db.id,
         start_cursor: nextCursor,
-        page_size: 100, 
+        page_size: 100,
       });
 
       for (const page of response.results) {
         const props = (page as any).properties;
-        
         let title = "Untitled";
         let status = "Not Started";
         let dateProp: any = null;
-        const metadata: any = {}; // Kantong ajaib buat semua field lain
+        const metadata: any = {};
 
-        // Bedah semua properti
         for (const key in props) {
           const value = parseNotionProperty(props[key]);
-          
-          // Logika penentuan field utama
-          if (props[key].type === "title") {
-            title = value as string;
-          } else if (key.toLowerCase() === "status" || key.toLowerCase() === "progress") {
-            status = (value as string) || "Not Started";
-          } else if (props[key].type === "date") {
-            dateProp = value;
-          } else {
-            // Sisa field (Number, Checkbox, URL, Multi-tag, dll) masuk ke JSONB
-            metadata[key] = value;
-          }
+          if (props[key].type === "title") title = value as string;
+          else if (key.toLowerCase() === "status" || key.toLowerCase() === "progress") status = (value as string) || "Not Started";
+          else if (props[key].type === "date") dateProp = value;
+          else metadata[key] = value;
         }
 
-        // Tentukan tipe: Event (kalau ada tanggal), Task (kalau nggak ada)
-        const itemType = dateProp?.start ? "event" : "task";
+        // 🔥 FIX: Semua item Notion = event
+        const itemType = "event";
 
         const itemData = {
           notion_id: page.id,
@@ -121,21 +88,17 @@ async function migrate() {
           status: status,
           start_time: dateProp?.start || null,
           end_time: dateProp?.end || null,
-          metadata: metadata, 
+          metadata: metadata,
           created_at: (page as any).created_time,
           updated_at: (page as any).last_edited_time,
         };
 
-        // Upsert ke Supabase
         const { error } = await supabase
           .from("items")
           .upsert(itemData, { onConflict: "notion_id" });
 
-        if (error) {
-          console.error(`❌ Gagal insert [${db.category}]: ${title}`, error.message);
-        } else {
-          console.log(`✅ Masuk [${db.category}]: ${title}`);
-        }
+        if (error) console.error(`❌ Gagal insert [${db.category}]: ${title}`, error.message);
+        else console.log(`✅ Masuk [${db.category}]: ${title}`);
       }
 
       hasMore = response.has_more;
