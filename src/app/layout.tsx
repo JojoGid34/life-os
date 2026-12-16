@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import RealtimeSync from '@/components/RealtimeSync';
 
 // Load font
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
@@ -62,6 +63,7 @@ export default function RootLayout({
           <div className="absolute bottom-0 right-1/4 w-[600px] h-[600px] bg-cyan-500/10 blur-[120px] rounded-full transition-colors duration-500"></div>
         </div>
 
+        <RealtimeSync/>
         {children}
         
         {/* Script Service Worker */}

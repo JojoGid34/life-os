@@ -33,8 +33,22 @@ export interface Field {
   id: string;
   categoryName: string;
   name: string;
-  type: 'text' | 'number' | 'select' | 'multi_select' | 'date';
+  type:
+    | 'text'
+    | 'long_text'
+    | 'number'
+    | 'select'
+    | 'multi_select'
+    | 'status'
+    | 'date'
+    | 'checkbox'
+    | 'url'
+    | 'email'
+    | 'phone'
+    | 'formula';
   options?: string[];
+  formulaType?: 'days_left' | 'grade' | 'custom';
+  formulaExpression?: string;
   created_at: string;
 }
 
