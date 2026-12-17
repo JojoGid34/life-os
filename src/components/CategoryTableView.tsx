@@ -5,7 +5,7 @@ import { db, type Field, type Item } from '@/lib/db';
 import { syncFromCloud, softDeleteItem } from '@/lib/sync';
 import {
   CheckCircle2, Loader2, Plus, ArrowUpDown, Filter, Trash2,
-  Settings2, CheckSquare, Square, ExternalLink, ListChecks,
+  Settings2, CheckSquare, Square, ExternalLink, ListChecks, Snowflake,
 } from 'lucide-react';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import AddFieldModal from './AddFieldModal';
@@ -30,6 +30,23 @@ export default function CategoryTableView({ category }: { category: string }) {
 
   const [filterStatus, setFilterStatus] = useState('all');
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' }>({ key: 'default', direction: 'desc' });
+  const [freezeUpTo, setFreezeUpTo] = useState<string>('__name');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`orbit-freeze-${category}`);
+      setFreezeUpTo(saved || '__name');
+    } catch {
+      setFreezeUpTo('__name');
+    }
+  }, [category]);
+
+  const updateFreeze = (value: string) => {
+    setFreezeUpTo(value);
+    try {
+      localStorage.setItem(`orbit-freeze-${category}`, value);
+    } catch {}
+  };
 
   const migratingRef = useRef(false);
 
@@ -86,6 +103,83 @@ export default function CategoryTableView({ category }: { category: string }) {
   }, [itemsRaw, fields]);
 
   const visibleFields = useMemo(() => (fields || []).filter((f) => f.name !== '__status_options'), [fields]);
+
+  const COL_WIDTH = { checkbox: 40, name: 220, status: 140, date: 150 };
+
+  const getFieldWidth = (f: Field): number => {
+    switch (f.type) {
+      case 'long_text': return 240;
+      case 'formula': return 140;
+      case 'select': return 160;
+      case 'multi_select': return 200;
+      case 'checkbox': return 60;
+      case 'url': return 220;
+      case 'date': return 150;
+      case 'status': return 140;
+      case 'number': return 120;
+      default: return 160;
+    }
+  };
+
+  const allColumns = useMemo(() => {
+    return [
+      { key: '__checkbox', width: COL_WIDTH.checkbox },
+      { key: '__name', width: COL_WIDTH.name },
+      { key: '__status', width: COL_WIDTH.status },
+      { key: '__date', width: COL_WIDTH.date },
+      ...visibleFields.map((f) => ({ key: `field:${f.id}`, width: getFieldWidth(f) })),
+    ];
+  }, [visibleFields]);
+
+  const freezeIndex = useMemo(() => {
+    if (freezeUpTo === 'none') return -1;
+    return allColumns.findIndex((c) => c.key === freezeUpTo);
+  }, [freezeUpTo, allColumns]);
+
+  const getCellSticky = (colKey: string, isHeader: boolean) => {
+    const idx = allColumns.findIndex((c) => c.key === colKey);
+    if (idx < 0) return { style: {} as React.CSSProperties, className: '' };
+    const col = allColumns[idx];
+
+    const baseStyle: React.CSSProperties = {
+      width: col.width,
+      minWidth: col.width,
+      maxWidth: col.width,
+    };
+
+    if (idx > freezeIndex || freezeIndex < 0) {
+      return { style: baseStyle, className: '' };
+    }
+
+    const left = allColumns.slice(0, idx).reduce((s, c) => s + c.width, 0);
+    const isLast = idx === freezeIndex;
+    const z = isHeader ? 'z-30' : 'z-10';
+    const bg = isHeader ? 'bg-[#18181C]' : 'bg-[#121215] group-hover:bg-[#18181C]';
+
+    return {
+      style: { ...baseStyle, position: 'sticky' as const, left: `${left}px` },
+      className: `${z} ${bg} ${isLast ? 'border-r border-[#27272A] shadow-[2px_0_6px_rgba(0,0,0,0.35)]' : ''}`,
+    };
+  };
+
+  const renderHeaderCell = (colKey: string, children: React.ReactNode, extraClass = '') => {
+    const s = getCellSticky(colKey, true);
+    return (
+      <th key={colKey} style={s.style} className={`px-3 py-2.5 text-[10px] font-bold text-zinc-400 font-mono ${extraClass} ${s.className}`}>
+        {children}
+      </th>
+    );
+  };
+
+  const renderBodyCell = (colKey: string, children: React.ReactNode, extraClass = '') => {
+    const s = getCellSticky(colKey, false);
+    return (
+      <td key={colKey} style={s.style} className={`px-3 py-2.5 ${extraClass} ${s.className}`}>
+        {children}
+      </td>
+    );
+  };
+
   const statusConfigField = useMemo(() => (fields || []).find((f) => f.name === '__status_options'), [fields]);
 
   const statusOptions = useMemo(() => {
@@ -261,6 +355,22 @@ export default function CategoryTableView({ category }: { category: string }) {
                 {sortConfig.direction === 'asc' ? 'A-Z / 1-9' : 'Z-A / 9-1'}
               </button>
             )}
+            <div className="flex items-center gap-2 bg-[#18181C] border border-[#27272A] rounded-lg px-3 py-1.5 text-xs text-zinc-300">
+              <Snowflake className="w-3.5 h-3.5 text-zinc-500" />
+              <select
+                value={freezeUpTo}
+                onChange={(e) => updateFreeze(e.target.value)}
+                className="bg-transparent focus:outline-none cursor-pointer"
+              >
+                <option value="none">Freeze: Off</option>
+                <option value="__name">Freeze sampai Name</option>
+                <option value="__status">Freeze sampai Status</option>
+                <option value="__date">Freeze sampai Date</option>
+                {visibleFields.map((f) => (
+                  <option key={f.id} value={`field:${f.id}`}>Freeze sampai {f.name}</option>
+                ))}
+              </select>
+            </div>
             <button onClick={() => setIsStatusModalOpen(true)}
               className="flex items-center gap-1.5 bg-[#18181C] border border-[#27272A] hover:border-blue-500/40 rounded-lg px-3 py-1.5 text-xs text-zinc-300 hover:text-white transition-colors">
               <ListChecks className="w-3.5 h-3.5" /> Atur Status
@@ -278,30 +388,34 @@ export default function CategoryTableView({ category }: { category: string }) {
 
         <div className="overflow-auto custom-scrollbar flex-1">
           <table className="w-full text-left border-collapse min-w-max">
-            <thead className="sticky top-0 bg-[#18181C] z-10 border-b border-[#27272A]">
-              <tr>
-                <th className="px-3 py-2.5 w-10" />
-                <th className="px-3 py-2.5 text-[10px] font-bold text-zinc-400 font-mono min-w-[220px]">Name</th>
-                <th className="px-3 py-2.5 text-[10px] font-bold text-zinc-400 font-mono">Status</th>
-                <th className="px-3 py-2.5 text-[10px] font-bold text-zinc-400 font-mono">Date</th>
-                {visibleFields.map((f) => (
-                  <th key={f.id} className="px-3 py-2.5 text-[10px] font-bold text-zinc-400 font-mono whitespace-nowrap">
+          <thead className="sticky top-0 bg-[#18181C] z-20 border-b border-[#27272A]">
+            <tr>
+              {renderHeaderCell('__checkbox', null, 'w-10')}
+              {renderHeaderCell('__name', 'Name')}
+              {renderHeaderCell('__status', 'Status')}
+              {renderHeaderCell('__date', 'Date')}
+              {visibleFields.map((f) =>
+                renderHeaderCell(
+                  `field:${f.id}`,
+                  (
                     <button onClick={() => { setEditingField(f); setIsFieldModalOpen(true); }}
                       className="inline-flex items-center gap-1.5 hover:text-white transition-colors" title="Edit kolom">
                       {f.name}
                       {f.type === 'formula' && <span className="text-[9px] text-blue-400 font-normal">ƒ</span>}
                       <Settings2 className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
                     </button>
-                  </th>
-                ))}
-                <th className="px-3 py-2.5">
-                  <button onClick={() => { setEditingField(null); setIsFieldModalOpen(true); }}
-                    className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-[#222634]" title="Tambah Kolom">
-                    <Plus className="w-4 h-4" />
-                  </button>
-                </th>
-              </tr>
-            </thead>
+                  ),
+                  'whitespace-nowrap'
+                )
+              )}
+              <th className="px-3 py-2.5">
+                <button onClick={() => { setEditingField(null); setIsFieldModalOpen(true); }}
+                  className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-[#222634]" title="Tambah Kolom">
+                  <Plus className="w-4 h-4" />
+                </button>
+              </th>
+            </tr>
+          </thead>
 
             <tbody className="divide-y divide-[#27272A]/60">
               {processedItems.length === 0 ? (
@@ -314,27 +428,28 @@ export default function CategoryTableView({ category }: { category: string }) {
                 const isDone = item.status?.toLowerCase().includes('done') || item.status?.toLowerCase().includes('selesai');
                 return (
                   <tr key={item.id} className="hover:bg-[#18181C]/60 transition-colors group">
-                    <td className="px-3 py-2.5">
+                    {renderBodyCell('__checkbox',
                       <button onClick={() => handleEditStatus(item.id, isDone ? 'Not Started' : 'Done')}
                         className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${isDone ? 'bg-blue-500 border-blue-500' : 'border-[#3A4150] hover:border-blue-400'}`}>
                         {isDone && <CheckCircle2 className="w-3 h-3 text-white" />}
                       </button>
-                    </td>
+                    )}
 
-                    <td className="px-3 py-2.5">
+                    {renderBodyCell('__name',
                       <input type="text" defaultValue={item.title || ''}
                         onBlur={(e) => { if (e.target.value !== (item.title || '')) handleEditTitle(item.id, e.target.value); }}
-                        className="bg-transparent text-sm text-zinc-100 font-medium focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 w-full min-w-[180px]"
+                        className="bg-transparent text-sm text-zinc-100 font-medium focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 w-full"
                         placeholder="Untitled" />
-                    </td>
+                    )}
 
-                    <td className="px-3 py-2">
+                    {renderBodyCell('__status',
                       <PopoverSelect statusMode value={item.status || 'Not Started'} options={statusOptions}
                         colorMap={statusColors} onChange={(v) => handleEditStatus(item.id, String(v))}
-                        onCreateOption={handleCreateStatusOption} />
-                    </td>
+                        onCreateOption={handleCreateStatusOption} />,
+                      'px-3 py-2'
+                    )}
 
-                    <td className="px-3 py-2.5">
+                    {renderBodyCell('__date',
                       <div className="flex items-center gap-1.5">
                         <input type="date" value={toDateInputValue(item.start_time)}
                           onChange={(e) => handleEditDate(item.id, e.target.value)}
@@ -345,107 +460,114 @@ export default function CategoryTableView({ category }: { category: string }) {
                             className="bg-transparent text-[11px] text-zinc-400 font-mono focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 [color-scheme:dark] w-[70px]" />
                         )}
                       </div>
-                    </td>
+                    )}
 
                     {visibleFields.map((f) => {
                       const rawVal = item.metadata?.[f.name];
+
                       if (f.type === 'long_text') {
-                        return (
-                          <td key={f.id} className="px-3 py-2.5 max-w-[260px]">
-                            <ExpandableTextCell value={rawVal ? String(rawVal) : ''} onSave={(v) => handleEditMetadata(item.id, f.name, v)} />
-                          </td>
+                        return renderBodyCell(`field:${f.id}`,
+                          <ExpandableTextCell value={rawVal ? String(rawVal) : ''} onSave={(v) => handleEditMetadata(item.id, f.name, v)} />,
+                          'max-w-[260px]'
                         );
                       }
+
                       if (f.type === 'select') {
-                        return (
-                          <td key={f.id} className="px-2 py-2">
-                            <PopoverSelect value={rawVal ? String(rawVal) : ''} options={f.options || []} colorMap={f.optionColors}
-                              onChange={(v) => handleEditMetadata(item.id, f.name, v || null)}
-                              onCreateOption={(opt) => handleCreateFieldOption(f, opt)} />
-                          </td>
+                        return renderBodyCell(`field:${f.id}`,
+                          <PopoverSelect value={rawVal ? String(rawVal) : ''} options={f.options || []} colorMap={f.optionColors}
+                            onChange={(v) => handleEditMetadata(item.id, f.name, v || null)}
+                            onCreateOption={(opt) => handleCreateFieldOption(f, opt)} />,
+                          'px-3 py-2'
                         );
                       }
+
                       if (f.type === 'multi_select') {
                         const arr = Array.isArray(rawVal) ? rawVal : rawVal ? String(rawVal).split(',').map((s) => s.trim()).filter(Boolean) : [];
-                        return (
-                          <td key={f.id} className="px-2 py-2">
-                            <PopoverSelect multi value={arr} options={f.options || []} colorMap={f.optionColors}
-                              onChange={(v) => handleEditMetadata(item.id, f.name, v)}
-                              onCreateOption={(opt) => handleCreateFieldOption(f, opt)} />
-                          </td>
+                        return renderBodyCell(`field:${f.id}`,
+                          <PopoverSelect multi value={arr} options={f.options || []} colorMap={f.optionColors}
+                            onChange={(v) => handleEditMetadata(item.id, f.name, v)}
+                            onCreateOption={(opt) => handleCreateFieldOption(f, opt)} />,
+                          'px-3 py-2'
                         );
                       }
+
                       if (f.type === 'status') {
-                        return (
-                          <td key={f.id} className="px-2 py-2">
-                            <PopoverSelect statusMode value={rawVal ? String(rawVal) : ''} options={f.options || []} colorMap={f.optionColors}
-                              onChange={(v) => handleEditMetadata(item.id, f.name, v || null)}
-                              onCreateOption={(opt) => handleCreateFieldOption(f, opt)} />
-                          </td>
+                        return renderBodyCell(`field:${f.id}`,
+                          <PopoverSelect statusMode value={rawVal ? String(rawVal) : ''} options={f.options || []} colorMap={f.optionColors}
+                            onChange={(v) => handleEditMetadata(item.id, f.name, v || null)}
+                            onCreateOption={(opt) => handleCreateFieldOption(f, opt)} />,
+                          'px-3 py-2'
                         );
                       }
+
                       if (f.type === 'checkbox') {
                         const checked = Boolean(rawVal);
-                        return (
-                          <td key={f.id} className="px-3 py-2.5">
-                            <button onClick={() => handleEditMetadata(item.id, f.name, !checked)} className="text-zinc-400 hover:text-white">
-                              {checked ? <CheckSquare className="w-4 h-4 text-blue-400" /> : <Square className="w-4 h-4" />}
-                            </button>
-                          </td>
+                        return renderBodyCell(`field:${f.id}`,
+                          <button onClick={() => handleEditMetadata(item.id, f.name, !checked)} className="text-zinc-400 hover:text-white">
+                            {checked ? <CheckSquare className="w-4 h-4 text-blue-400" /> : <Square className="w-4 h-4" />}
+                          </button>
                         );
                       }
+
                       if (f.type === 'formula') {
                         const res = evaluateFormula(f, item);
-                        const tone = res.tone === 'good' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                          : res.tone === 'warn' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                          : res.tone === 'danger' ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                          : 'bg-zinc-800 text-zinc-300 border-zinc-700';
-                        return (
-                          <td key={f.id} className="px-3 py-2.5">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border ${tone}`}
-                              title={f.formulaType === 'custom' ? f.formulaExpression : `Formula: ${f.formulaType || 'auto'}`}>
-                              {res.display}
-                            </span>
-                          </td>
+                        const toneMap: Record<string, string> = {
+                          good: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+                          warn: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+                          danger: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+                          info: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+                          neutral: 'bg-zinc-800 text-zinc-300 border-zinc-700',
+                        };
+                        const cls = toneMap[res.tone] || toneMap.neutral;
+                        const inlineStyle = res.customColor ? {
+                          backgroundColor: `color-mix(in srgb, ${res.customColor} 15%, transparent)`,
+                          borderColor: `color-mix(in srgb, ${res.customColor} 55%, transparent)`,
+                          color: res.customColor,
+                        } : undefined;
+                        return renderBodyCell(`field:${f.id}`,
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border ${res.customColor ? '' : cls}`}
+                            style={inlineStyle}
+                            title={res.error || f.formulaExpression}
+                          >
+                            {res.display}
+                          </span>
                         );
                       }
+
                       if (f.type === 'date') {
-                        return (
-                          <td key={f.id} className="px-3 py-2.5">
-                            <input type="date" value={toDateInputValue(rawVal ? String(rawVal) : '')}
-                              onChange={(e) => handleEditMetadata(item.id, f.name, e.target.value ? new Date(`${e.target.value}T00:00:00`).toISOString() : null)}
-                              className="bg-transparent text-[11px] text-zinc-300 font-mono focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 [color-scheme:dark]" />
-                          </td>
+                        return renderBodyCell(`field:${f.id}`,
+                          <input type="date" value={toDateInputValue(rawVal ? String(rawVal) : '')}
+                            onChange={(e) => handleEditMetadata(item.id, f.name, e.target.value ? new Date(`${e.target.value}T00:00:00`).toISOString() : null)}
+                            className="bg-transparent text-[11px] text-zinc-300 font-mono focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 [color-scheme:dark]" />
                         );
                       }
+
                       if (f.type === 'url') {
                         const urlStr = rawVal ? String(rawVal) : '';
-                        return (
-                          <td key={f.id} className="px-3 py-2.5">
-                            <div className="flex items-center gap-1.5">
-                              <input type="url" defaultValue={urlStr} onBlur={(e) => handleEditMetadata(item.id, f.name, e.target.value)}
-                                className="bg-transparent text-xs text-blue-300 focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 min-w-[120px]" placeholder="-" />
-                              {urlStr && <a href={urlStr} target="_blank" rel="noreferrer" className="text-zinc-500 hover:text-blue-400"><ExternalLink className="w-3 h-3" /></a>}
-                            </div>
-                          </td>
+                        return renderBodyCell(`field:${f.id}`,
+                          <div className="flex items-center gap-1.5">
+                            <input type="url" defaultValue={urlStr} onBlur={(e) => handleEditMetadata(item.id, f.name, e.target.value)}
+                              className="bg-transparent text-xs text-blue-300 focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 min-w-[120px]" placeholder="-" />
+                            {urlStr && <a href={urlStr} target="_blank" rel="noreferrer" className="text-zinc-500 hover:text-blue-400"><ExternalLink className="w-3 h-3" /></a>}
+                          </div>
                         );
                       }
+
                       if (f.type === 'number') {
-                        return (
-                          <td key={f.id} className="px-3 py-2.5">
-                            <input type="number" defaultValue={rawVal !== null && rawVal !== undefined ? String(rawVal) : ''}
-                              onBlur={(e) => handleEditMetadata(item.id, f.name, e.target.value === '' ? null : Number(e.target.value))}
-                              className="bg-transparent text-xs text-zinc-200 font-mono focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 w-20" placeholder="-" />
-                          </td>
+                        return renderBodyCell(`field:${f.id}`,
+                          <input type="number" defaultValue={rawVal !== null && rawVal !== undefined ? String(rawVal) : ''}
+                            onBlur={(e) => handleEditMetadata(item.id, f.name, e.target.value === '' ? null : Number(e.target.value))}
+                            className="bg-transparent text-xs text-zinc-200 font-mono focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 w-20" placeholder="-" />
                         );
                       }
-                      return (
-                        <td key={f.id} className="px-3 py-2.5">
-                          <input type={f.type === 'email' ? 'email' : f.type === 'phone' ? 'tel' : 'text'}
-                            defaultValue={rawVal !== null && rawVal !== undefined ? String(rawVal) : ''}
-                            onBlur={(e) => handleEditMetadata(item.id, f.name, e.target.value)}
-                            className="bg-transparent text-xs text-zinc-300 focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 w-full min-w-[100px]" placeholder="-" />
-                        </td>
+
+                      // default: text / email / phone
+                      return renderBodyCell(`field:${f.id}`,
+                        <input type={f.type === 'email' ? 'email' : f.type === 'phone' ? 'tel' : 'text'}
+                          defaultValue={rawVal !== null && rawVal !== undefined ? String(rawVal) : ''}
+                          onBlur={(e) => handleEditMetadata(item.id, f.name, e.target.value)}
+                          className="bg-transparent text-xs text-zinc-300 focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 w-full min-w-[100px]" placeholder="-" />
                       );
                     })}
 
