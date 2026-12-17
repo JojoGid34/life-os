@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
 import { syncFromCloud, softDeleteItem } from '@/lib/sync';
-import { Plus, FileText, Trash2 } from 'lucide-react';
+import { Plus, FileText, Trash2, ChevronLeft } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import AppLayout from '@/components/layout/AppLayout';
 import { v4 as uuidv4 } from 'uuid';
@@ -86,7 +86,7 @@ export default function NotesPage() {
     <AppLayout>
       <div className="flex h-[calc(100vh-120px)] bg-[#121215] border border-[#27272A] rounded-2xl overflow-hidden shadow-lg">
         {/* Sidebar Notes */}
-        <div className="w-[300px] border-r border-[#27272A] flex flex-col bg-[#121215] shrink-0">
+        <div className={`w-full md:w-[300px] border-r border-[#27272A] flex-col bg-[#121215] shrink-0 ${selectedId ? 'hidden md:flex' : 'flex'}`}>
           <div className="p-5 border-b border-[#27272A] flex items-center justify-between">
             <h2 className="text-lg font-bold text-white">Notes</h2>
             <button
@@ -140,10 +140,13 @@ export default function NotesPage() {
         </div>
 
         {/* Editor Area */}
-        <div className="flex-1 flex flex-col bg-[#09090B] min-w-0">
+        <div className={`flex-1 flex-col bg-[#09090B] min-w-0 ${selectedId ? 'flex' : 'hidden md:flex'}`}>
           {selectedId ? (
             <>
-              <header className="h-16 border-b border-[#27272A] flex items-center justify-between px-6 shrink-0 bg-[#09090B]">
+              <header className="h-16 border-b border-[#27272A] flex items-center gap-2 px-4 md:px-6 shrink-0 bg-[#09090B]">
+                <button onClick={() => setSelectedId(null)} className="md:hidden p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-[#18181C]">
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
                 <input
                   type="text"
                   value={title}

@@ -137,7 +137,7 @@ export default function SettingsPage() {
     <AppLayout>
       <div className="max-w-4xl mx-auto">
         <header className="mb-10">
-          <h1 className="text-3xl font-bold text-white mb-2 tracking-tight">Theme Settings</h1>
+          <h1 className="text-3xl font-bold text-white mb-2 tracking-tight">Settings</h1>
           <p className="text-zinc-400">Sesuaikan tampilan, profil, dan integrasi aplikasimu.</p>
         </header>
 

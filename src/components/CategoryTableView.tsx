@@ -32,6 +32,15 @@ export default function CategoryTableView({ category }: { category: string }) {
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' }>({ key: 'default', direction: 'desc' });
   const [freezeUpTo, setFreezeUpTo] = useState<string>('__name');
 
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem(`orbit-freeze-${category}`);
@@ -132,9 +141,10 @@ export default function CategoryTableView({ category }: { category: string }) {
   }, [visibleFields]);
 
   const freezeIndex = useMemo(() => {
+    if (isMobile) return -1;
     if (freezeUpTo === 'none') return -1;
     return allColumns.findIndex((c) => c.key === freezeUpTo);
-  }, [freezeUpTo, allColumns]);
+  }, [isMobile, freezeUpTo, allColumns]);
 
   const getCellSticky = (colKey: string, isHeader: boolean) => {
     const idx = allColumns.findIndex((c) => c.key === colKey);
@@ -355,7 +365,7 @@ export default function CategoryTableView({ category }: { category: string }) {
                 {sortConfig.direction === 'asc' ? 'A-Z / 1-9' : 'Z-A / 9-1'}
               </button>
             )}
-            <div className="flex items-center gap-2 bg-[#18181C] border border-[#27272A] rounded-lg px-3 py-1.5 text-xs text-zinc-300">
+            <div className="hidden md:flex items-center gap-2 bg-[#18181C] border border-[#27272A] rounded-lg px-3 py-1.5 text-xs text-zinc-300">
               <Snowflake className="w-3.5 h-3.5 text-zinc-500" />
               <select
                 value={freezeUpTo}

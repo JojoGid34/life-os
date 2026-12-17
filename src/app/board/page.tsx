@@ -79,7 +79,7 @@ export default function KanbanPage() {
             const style = resolvePillStyle(col, colorMap, true);
             const dotStyle = style ? { backgroundColor: style.color } : undefined;
             return (
-              <div key={col} className="w-80 shrink-0 flex flex-col bg-[#121215] border border-[#27272A] rounded-2xl max-h-[calc(100vh-160px)] shadow-lg">
+              <div key={col} className="w-[280px] md:w-80 shrink-0 flex flex-col bg-[#121215] border border-[#27272A] rounded-2xl max-h-[calc(100vh-160px)] shadow-lg">
                 <div className="p-4 border-b border-[#27272A] flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className={`w-2 h-2 rounded-full ${!style ? getPillClass(col, true) : ''}`} style={dotStyle} />

@@ -175,7 +175,7 @@ export default function CalendarPage() {
 
   return (
     <AppLayout>
-      <div className="flex gap-6 h-[calc(100vh-100px)] min-h-[600px]">
+      <div className="flex gap-6 h-[calc(100vh-160px)] md:h-[calc(100vh-100px)] min-h-[480px]">
 
         {/* ================= INSPECTOR PANEL KIRI (COLLAPSIBLE) ================= */}
         {inspectorOpen && (

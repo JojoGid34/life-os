@@ -18,7 +18,7 @@ export default function Sidebar() {
     { name: 'Calendar', href: '/calendar', icon: Calendar },
     { name: 'Kanban Board', href: '/board', icon: KanbanSquare },
     { name: 'Notes', href: '/notes', icon: FileText },
-    { name: 'Theme Settings', href: '/settings', icon: Settings },
+    { name: 'Settings', href: '/settings', icon: Settings },
   ];
 
   return (
