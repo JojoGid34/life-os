@@ -102,7 +102,7 @@ export default function PopoverSelect({
         ref={triggerRef}
         onClick={openPopover}
         className={`flex items-center gap-1.5 cursor-pointer rounded-md border border-transparent hover:border-[#3A4150] transition-colors ${
-          compact ? 'px-2 py-1 bg-[#18181C] border-[#27272A] text-xs min-w-[120px]' : 'px-1.5 py-1 min-h-[30px] w-full'
+          compact ? 'px-2 py-1 bg-[#18181C] border-[#27272A] text-xs min-w-[120px]' : 'px-1.5 py-0.5 min-h-[26px] w-full'
         }`}
       >
         {selectedArr.length === 0 ? (

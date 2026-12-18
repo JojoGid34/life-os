@@ -80,7 +80,7 @@
 .shadow-\[0_0_10px_rgba\(59\,130\,246\,0\.1\)\] { box-shadow: 0 0 10px color-mix(in srgb, var(--accent-600) 10%, transparent) !important; }
 .shadow-\[0_0_15px_rgba\(59\,130\,246\,0\.4\)\] { box-shadow: 0 0 15px color-mix(in srgb, var(--accent-600) 40%, transparent) !important; }
 /* Background glow ikut accent */
-.bg-blue-500\/10 { background-color: color-mix(in srgb, var(--accent-500) 10%, transparent) !important; }
-.bg-cyan-500\/10 { background-color: color-mix(in srgb, var(--accent-cyan) 10%, transparent) !important; }
-.bg-blue-500\/5 { background-color: color-mix(in srgb, var(--accent-500) 5%, transparent) !important; }
-.bg-cyan-500\/5 { background-color: color-mix(in srgb, var(--accent-cyan) 5%, transparent) !important; }
+.bg-blue-500\/10 { background-color: color-mix(in srgb, var(--accent-500) 18%, transparent) !important; }
+.bg-cyan-500\/10 { background-color: color-mix(in srgb, var(--accent-cyan) 18%, transparent) !important; }
+.bg-blue-500\/5 { background-color: color-mix(in srgb, var(--accent-500) 8%, transparent) !important; }
+.bg-cyan-500\/5 { background-color: color-mix(in srgb, var(--accent-cyan) 8%, transparent) !important; }

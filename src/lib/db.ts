@@ -43,6 +43,13 @@ export interface Field {
   created_at: string;
 }
 
+export interface NoteLabel {
+  id: string;
+  name: string;
+  color: string;
+  created_at: string;
+}
+
 const DEFAULT_CATEGORIES: Category[] = [
   { id: 'cat-tests', name: 'TESTS', color: '#F43F5E', created_at: new Date().toISOString() },
   { id: 'cat-assignments', name: 'ASSIGNMENTS', color: '#F59E0B', created_at: new Date().toISOString() },
@@ -55,6 +62,7 @@ export class LifeOSDatabase extends Dexie {
   items!: Table<Item, string>;
   categories!: Table<Category, string>;
   fields!: Table<Field, string>;
+  noteLabels!: Table<NoteLabel, string>;
 
   constructor() {
     super('LifeOSDatabase');
@@ -71,6 +79,21 @@ export class LifeOSDatabase extends Dexie {
       const count = await tx.table('categories').count();
       if (count === 0) {
         await tx.table('categories').bulkAdd(DEFAULT_CATEGORIES);
+      }
+    });
+
+    this.version(3).stores({
+      items: 'id, type, category, status, start_time, notion_id, gcal_event_id',
+      categories: 'id, name',
+      fields: 'id, categoryName',
+      noteLabels: 'id, name',
+    }).upgrade(async (tx) => {
+      // Migrasi: semua notes pindah dari 'GENERAL'/kategori apa pun ke sentinel '__note'
+      const all = await tx.table('items').toArray();
+      for (const it of all) {
+        if (it.type === 'note' && it.category !== '__note') {
+          await tx.table('items').update(it.id, { category: '__note' });
+        }
       }
     });
 
@@ -97,17 +120,29 @@ db.version(2).stores({
   }
 });
 
+db.version(3).stores({
+  items: 'id, type, category, status, start_time, notion_id, gcal_event_id',
+  categories: 'id, name',
+  fields: 'id, categoryName',
+  noteLabels: 'id, name',
+}).upgrade(async (tx) => {
+  const all = await tx.table('items').toArray();
+  for (const it of all) {
+    if (it.type === 'note' && it.category !== '__note') {
+      await tx.table('items').update(it.id, { category: '__note' });
+    }
+  }
+});
+
 db.on('populate', () => {
   db.categories.bulkAdd(DEFAULT_CATEGORIES);
 });
 
-// Paksa seed aman kalau DB sudah terlanjur ada tapi categories kosong
 export async function ensureDefaultCategories() {
   await db.transaction('rw', db.categories, async () => {
     const all = await db.categories.toArray();
     const seen = new Map<string, string>();
 
-    // Hapus duplikat by name, sisakan satu
     for (const c of all) {
       const key = c.name.toUpperCase();
       if (seen.has(key)) {
@@ -118,17 +153,13 @@ export async function ensureDefaultCategories() {
     }
 
     const count = await db.categories.count();
-
     if (count === 0) {
       await db.categories.bulkAdd(DEFAULT_CATEGORIES);
       return;
     }
-
     for (const cat of DEFAULT_CATEGORIES) {
       const exists = await db.categories.where('name').equals(cat.name).first();
-      if (!exists) {
-        await db.categories.add(cat);
-      }
+      if (!exists) await db.categories.add(cat);
     }
   });
 }

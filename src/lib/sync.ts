@@ -8,7 +8,7 @@ export async function syncFromCloud(forceReset = false) {
   isSyncing = true;
 
   try {
-    // 1. Push pending items (termasuk soft-deleted karena deleted_at ikut terkirim)
+    // 1. Push pending items
     const pendingItems = await db.items.filter((i: any) => i.sync_status === 'pending').toArray();
     if (pendingItems.length > 0) {
       const clean = pendingItems.map(({ sync_status, ...rest }) => rest);
@@ -30,7 +30,7 @@ export async function syncFromCloud(forceReset = false) {
       await supabase.from('categories').upsert(payload, { onConflict: 'id' });
     }
 
-    // 3. Push fields (sync custom columns & status options)
+    // 3. Push fields
     const localFields = await db.fields.toArray();
     if (localFields.length > 0) {
       const payload = localFields.map((f) => ({
@@ -42,13 +42,24 @@ export async function syncFromCloud(forceReset = false) {
       await supabase.from('fields').upsert(payload, { onConflict: 'id' });
     }
 
-    // 4. Pull items (ikut yang soft-deleted, UI yang filter)
+    // 3b. Push note labels
+    const localLabels = await db.noteLabels.toArray();
+    if (localLabels.length > 0) {
+      const payload = localLabels.map((l) => ({
+        id: l.id, name: l.name, color: l.color, created_at: l.created_at,
+      }));
+      await supabase.from('note_labels').upsert(payload, { onConflict: 'id' });
+    }
+
+    // 4. Pull items
     const { data: cloudItems, error: itemsError } = await supabase.from('items').select('*');
     if (itemsError) throw itemsError;
 
     if (cloudItems && cloudItems.length > 0) {
       const pendingIds = new Set(pendingItems.map((i) => i.id));
-      const clean = cloudItems.filter((i) => !pendingIds.has(i.id)).map((i) => ({ ...i, is_all_day: i.is_all_day || false }));
+      const clean = cloudItems
+        .filter((i) => !pendingIds.has(i.id))
+        .map((i) => ({ ...i, is_all_day: i.is_all_day || false }));
 
       if (forceReset) {
         const pendingNow = await db.items.filter((i: any) => i.sync_status === 'pending').toArray();
@@ -80,6 +91,15 @@ export async function syncFromCloud(forceReset = false) {
         created_at: f.created_at || new Date().toISOString(),
       })));
     }
+
+    // 6b. Pull note labels
+    const { data: cloudLabels } = await supabase.from('note_labels').select('*');
+    if (cloudLabels && cloudLabels.length > 0) {
+      await db.noteLabels.bulkPut(cloudLabels.map((l) => ({
+        id: l.id, name: l.name, color: l.color || '#3B82F6',
+        created_at: l.created_at || new Date().toISOString(),
+      })));
+    }
   } catch (e) {
     console.error('Sync error:', e);
   } finally {
@@ -106,7 +126,10 @@ export function subscribeRealtimeSync() {
       try {
         if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
           const r = payload.new as any;
-          await db.categories.put({ id: r.id, name: r.name, color: r.color || '#3B82F6', gcalId: r.gcal_id || undefined, created_at: r.created_at });
+          await db.categories.put({
+            id: r.id, name: r.name, color: r.color || '#3B82F6',
+            gcalId: r.gcal_id || undefined, created_at: r.created_at,
+          });
         } else if (payload.eventType === 'DELETE') {
           await db.categories.delete((payload.old as any).id);
         }
@@ -119,11 +142,25 @@ export function subscribeRealtimeSync() {
           await db.fields.put({
             id: f.id, categoryName: f.category_name, name: f.name, type: f.type,
             options: f.options || [], optionColors: f.option_colors || {},
-            formulaType: f.formula_type || undefined, formulaExpression: f.formula_expression || undefined,
+            formulaType: f.formula_type || undefined,
+            formulaExpression: f.formula_expression || undefined,
             created_at: f.created_at,
           });
         } else if (payload.eventType === 'DELETE') {
           await db.fields.delete((payload.old as any).id);
+        }
+      } catch {}
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'note_labels' }, async (payload) => {
+      try {
+        if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+          const l = payload.new as any;
+          await db.noteLabels.put({
+            id: l.id, name: l.name, color: l.color || '#3B82F6',
+            created_at: l.created_at || new Date().toISOString(),
+          });
+        } else if (payload.eventType === 'DELETE') {
+          await db.noteLabels.delete((payload.old as any).id);
         }
       } catch {}
     })

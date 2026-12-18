@@ -16,6 +16,8 @@ import {
   evaluateFormula, inferFieldMeta, toDateInputValue, toTimeInputValue,
 } from '@/lib/field-utils';
 import { v4 as uuidv4 } from 'uuid';
+import ColumnCalcMenu from './ColumnCalcMenu';
+import { computeCalc, getCalcKind, type CalcFieldKind, type CalcKey } from '@/lib/column-calc';
 
 const SYSTEM_KEYS = ['url', 'id', 'created', 'edited', 'gcal', 'notion'];
 const isSystemKey = (k: string) => SYSTEM_KEYS.some((s) => k.toLowerCase().includes(s));
@@ -57,9 +59,32 @@ export default function CategoryTableView({ category }: { category: string }) {
     } catch {}
   };
 
+  const [calcConfig, setCalcConfig] = useState<Record<string, CalcKey>>({});
+  const [calcMenu, setCalcMenu] = useState<{ columnKey: string; x: number; y: number; kind: CalcFieldKind } | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`orbit-calc-${category}`);
+      setCalcConfig(saved ? JSON.parse(saved) : {});
+    } catch {
+      setCalcConfig({});
+    }
+    setCalcMenu(null);
+  }, [category]);
+
+  const setCalc = (columnKey: string, key: CalcKey) => {
+    setCalcConfig((prev) => {
+      const next = { ...prev };
+      if (key === 'none') delete next[columnKey];
+      else next[columnKey] = key;
+      try { localStorage.setItem(`orbit-calc-${category}`, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
   const migratingRef = useRef(false);
 
-  const itemsRaw = useLiveQuery(() => db.items.filter((i) => i.category?.toUpperCase() === category.toUpperCase()).toArray());
+  const itemsRaw = useLiveQuery(() => db.items.filter((i) => i.category?.toUpperCase() === category.toUpperCase() && i.type !== 'note').toArray());
   const fields = useLiveQuery(() => db.fields.filter((f) => f.categoryName === category).toArray());
 
   const items = useMemo(() => (itemsRaw || []).filter((i) => !i.deleted_at), [itemsRaw]);
@@ -113,7 +138,7 @@ export default function CategoryTableView({ category }: { category: string }) {
 
   const visibleFields = useMemo(() => (fields || []).filter((f) => f.name !== '__status_options'), [fields]);
 
-  const COL_WIDTH = { checkbox: 40, name: 220, status: 140, date: 150 };
+  const COL_WIDTH = { checkbox: 40, name: 220, status: 140, date: 170 };
 
   const getFieldWidth = (f: Field): number => {
     switch (f.type) {
@@ -123,7 +148,7 @@ export default function CategoryTableView({ category }: { category: string }) {
       case 'multi_select': return 200;
       case 'checkbox': return 60;
       case 'url': return 220;
-      case 'date': return 150;
+      case 'date': return 160;
       case 'status': return 140;
       case 'number': return 120;
       default: return 160;
@@ -146,7 +171,7 @@ export default function CategoryTableView({ category }: { category: string }) {
     return allColumns.findIndex((c) => c.key === freezeUpTo);
   }, [isMobile, freezeUpTo, allColumns]);
 
-  const getCellSticky = (colKey: string, isHeader: boolean) => {
+  const getCellSticky = (colKey: string, isHeader: boolean, isFooter = false) => {
     const idx = allColumns.findIndex((c) => c.key === colKey);
     if (idx < 0) return { style: {} as React.CSSProperties, className: '' };
     const col = allColumns[idx];
@@ -157,12 +182,33 @@ export default function CategoryTableView({ category }: { category: string }) {
       maxWidth: col.width,
     };
 
-    if (idx > freezeIndex || freezeIndex < 0) {
+    const isFrozen = freezeIndex >= 0 && idx <= freezeIndex;
+    const isLast = isFrozen && idx === freezeIndex;
+
+    // ===== FOOTER (sticky bottom, juga sticky left jika kolom di-freeze) =====
+    if (isFooter) {
+      const style: React.CSSProperties = { ...baseStyle, position: 'sticky', bottom: 0 };
+      if (isFrozen) {
+        const left = allColumns.slice(0, idx).reduce((s, c) => s + c.width, 0);
+        style.left = `${left}px`;
+      }
+      const z = isFrozen ? 'z-40' : 'z-30';
+      const borderClass = isLast
+        ? 'border-r border-[#27272A] shadow-[2px_0_6px_rgba(0,0,0,0.35)]'
+        : '';
+      return {
+        style,
+        className: `${z} bg-[#121215] border-t border-[#27272A] ${borderClass}`,
+      };
+    }
+
+    // ===== BODY / HEADER non-frozen =====
+    if (!isFrozen) {
       return { style: baseStyle, className: '' };
     }
 
+    // ===== HEADER / BODY frozen (sticky left) =====
     const left = allColumns.slice(0, idx).reduce((s, c) => s + c.width, 0);
-    const isLast = idx === freezeIndex;
     const z = isHeader ? 'z-30' : 'z-10';
     const bg = isHeader ? 'bg-[#18181C]' : 'bg-[#121215] group-hover:bg-[#18181C]';
 
@@ -175,7 +221,7 @@ export default function CategoryTableView({ category }: { category: string }) {
   const renderHeaderCell = (colKey: string, children: React.ReactNode, extraClass = '') => {
     const s = getCellSticky(colKey, true);
     return (
-      <th key={colKey} style={s.style} className={`px-3 py-2.5 text-[10px] font-bold text-zinc-400 font-mono ${extraClass} ${s.className}`}>
+      <th key={colKey} style={s.style} className={`px-2.5 py-1.5 text-[10px] font-bold text-zinc-400 font-mono ${extraClass} ${s.className}`}>
         {children}
       </th>
     );
@@ -184,7 +230,7 @@ export default function CategoryTableView({ category }: { category: string }) {
   const renderBodyCell = (colKey: string, children: React.ReactNode, extraClass = '') => {
     const s = getCellSticky(colKey, false);
     return (
-      <td key={colKey} style={s.style} className={`px-3 py-2.5 ${extraClass} ${s.className}`}>
+      <td key={colKey} style={s.style} className={`px-2.5 py-1.5 overflow-hidden ${extraClass} ${s.className}`}>
         {children}
       </td>
     );
@@ -343,17 +389,17 @@ export default function CategoryTableView({ category }: { category: string }) {
 
   return (
     <>
-      <div className="w-full bg-[#121215] border border-[#27272A] rounded-2xl overflow-hidden flex flex-col h-[calc(100vh-200px)] shadow-lg">
-        <div className="p-3 border-b border-[#27272A] bg-[#121215] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 flex-wrap">
+      <div className="w-full bg-[#121215] border border-[#27272A] rounded-2xl overflow-hidden flex flex-col h-[calc(100vh-128px)] md:h-[calc(100vh-150px)] min-h-[420px] shadow-lg">
+        <div className="px-3 py-2 border-b border-[#27272A] bg-[#121215] flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <div className="flex items-center gap-2">
-              <Filter className="w-3.5 h-3.5 text-zinc-500" />
+              <Filter className="w-3 h-3 text-zinc-500" />
               <PopoverSelect compact value={filterStatus} options={['all', ...statusOptions]}
                 labels={{ all: 'Semua Status' }} colorMap={statusColors} statusMode
                 onChange={(v) => setFilterStatus(String(v))} />
             </div>
             <div className="flex items-center gap-2">
-              <ArrowUpDown className="w-3.5 h-3.5 text-zinc-500" />
+              <ArrowUpDown className="w-3 h-3 text-zinc-500" />
               <PopoverSelect compact value={sortConfig.key}
                 options={['default', 'title', 'date', 'status', ...visibleFields.map((f) => `field:${f.name}`)]}
                 labels={{ default: 'Urutkan: Default', title: 'Nama', date: 'Tanggal', status: 'Status', ...Object.fromEntries(visibleFields.map((f) => [`field:${f.name}`, f.name])) }}
@@ -361,7 +407,7 @@ export default function CategoryTableView({ category }: { category: string }) {
             </div>
             {sortConfig.key !== 'default' && (
               <button onClick={() => setSortConfig({ ...sortConfig, direction: sortConfig.direction === 'asc' ? 'desc' : 'asc' })}
-                className="flex items-center gap-1 bg-[#18181C] border border-[#27272A] rounded-lg px-3 py-1.5 text-xs text-zinc-300 hover:text-white">
+                className="flex items-center gap-1 bg-[#18181C] border border-[#27272A] rounded-lg px-2 py-1 text-[11px] text-zinc-300 hover:text-white">
                 {sortConfig.direction === 'asc' ? 'A-Z / 1-9' : 'Z-A / 9-1'}
               </button>
             )}
@@ -382,7 +428,7 @@ export default function CategoryTableView({ category }: { category: string }) {
               </select>
             </div>
             <button onClick={() => setIsStatusModalOpen(true)}
-              className="flex items-center gap-1.5 bg-[#18181C] border border-[#27272A] hover:border-blue-500/40 rounded-lg px-3 py-1.5 text-xs text-zinc-300 hover:text-white transition-colors">
+              className="flex items-center gap-1.5 bg-[#18181C] border border-[#27272A] hover:border-blue-500/40 rounded-lg px-2 py-1 text-[11px] text-zinc-300 hover:text-white transition-colors">
               <ListChecks className="w-3.5 h-3.5" /> Atur Status
             </button>
           </div>
@@ -390,8 +436,8 @@ export default function CategoryTableView({ category }: { category: string }) {
           <div className="flex items-center gap-2">
             <span className="text-[10px] text-zinc-500 font-mono">{processedItems.length} baris</span>
             <button onClick={handleAddRow}
-              className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors">
-              <Plus className="w-3.5 h-3.5" /> New Row
+              className="flex items-center gap-1 bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors">
+              <Plus className="w-3 h-3" /> New Row
             </button>
           </div>
         </div>
@@ -418,10 +464,10 @@ export default function CategoryTableView({ category }: { category: string }) {
                   'whitespace-nowrap'
                 )
               )}
-              <th className="px-3 py-2.5">
+              <th className="px-2 py-1.5">
                 <button onClick={() => { setEditingField(null); setIsFieldModalOpen(true); }}
                   className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-[#222634]" title="Tambah Kolom">
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5" />
                 </button>
               </th>
             </tr>
@@ -430,7 +476,7 @@ export default function CategoryTableView({ category }: { category: string }) {
             <tbody className="divide-y divide-[#27272A]/60">
               {processedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={5 + visibleFields.length} className="text-center py-12 text-zinc-500 text-sm">
+                  <td colSpan={5 + visibleFields.length} className="text-center py-8 text-zinc-500 text-xs">
                     Tidak ada data. Klik &quot;New Row&quot; untuk menambah.
                   </td>
                 </tr>
@@ -448,7 +494,7 @@ export default function CategoryTableView({ category }: { category: string }) {
                     {renderBodyCell('__name',
                       <input type="text" defaultValue={item.title || ''}
                         onBlur={(e) => { if (e.target.value !== (item.title || '')) handleEditTitle(item.id, e.target.value); }}
-                        className="bg-transparent text-sm text-zinc-100 font-medium focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 w-full"
+                        className="bg-transparent text-xs text-zinc-100 font-medium focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 w-full"
                         placeholder="Untitled" />
                     )}
 
@@ -460,10 +506,10 @@ export default function CategoryTableView({ category }: { category: string }) {
                     )}
 
                     {renderBodyCell('__date',
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-col gap-0.5 min-w-0 w-full">
                         <input type="date" value={toDateInputValue(item.start_time)}
                           onChange={(e) => handleEditDate(item.id, e.target.value)}
-                          className="bg-transparent text-[11px] text-zinc-300 font-mono focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 [color-scheme:dark]" />
+                          className="bg-transparent text-[11px] text-zinc-300 font-mono focus:outline-none focus:bg-[#121215] focus:border-b focus:border-blue-500 [color-scheme:dark] w-full min-w-0" />
                         {item.start_time && (
                           <input type="time" value={toTimeInputValue(item.start_time)}
                             onChange={(e) => handleEditTime(item.id, e.target.value)}
@@ -581,22 +627,82 @@ export default function CategoryTableView({ category }: { category: string }) {
                       );
                     })}
 
-                    <td className="px-3 py-2.5">
+                    <td className="px-2 py-1.5">
                       <button onClick={() => handleDeleteRow(item.id)}
                         className="opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-rose-500 transition-all p-1" title="Hapus Baris">
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3 h-3" />
                       </button>
                     </td>
                   </tr>
                 );
               })}
             </tbody>
+
+            <tfoot>
+              <tr className="bg-[#121215]">
+                {allColumns.map((col) => {
+                  const colKey = col.key;
+                  const field = colKey.startsWith('field:')
+                    ? visibleFields.find((f) => `field:${f.id}` === colKey)
+                    : undefined;
+                  const kind = getCalcKind(colKey, field);
+                  const calc = (calcConfig[colKey] || 'none') as CalcKey;
+                  const res = computeCalc(processedItems, colKey, field, calc);
+                  const s = getCellSticky(colKey, false, true);
+
+                  return (
+                    <td key={colKey} style={s.style} className={`px-2 py-1 ${s.className}`}>
+                      <button
+                        onClick={(e) => {
+                          const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                          setCalcMenu({ columnKey: colKey, x: rect.left, y: rect.bottom + 6, kind });
+                        }}
+                        className="group/calc flex items-center gap-1.5 text-[10px] font-mono whitespace-nowrap transition-colors"
+                        title={res ? 'Klik untuk ubah kalkulasi' : 'Klik untuk menambah kalkulasi'}
+                      >
+                        {res ? (
+                          <>
+                            <span className="uppercase tracking-wider text-zinc-500 group-hover/calc:text-zinc-300">
+                              {res.label}
+                            </span>
+                            <span className="text-zinc-200 font-semibold">{res.value}</span>
+                          </>
+                        ) : (
+                          <span className="text-zinc-600 group-hover/calc:text-zinc-400">Calculate</span>
+                        )}
+                      </button>
+                    </td>
+                  );
+                })}
+                {/* kolom aksi (delete) — sticky bottom juga */}
+                <td
+                  className="px-2 py-1 z-30 bg-[#121215] border-t border-[#27272A]"
+                  style={{ position: 'sticky', bottom: 0, minWidth: 40 }}
+                />
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>
 
       <AddFieldModal isOpen={isFieldModalOpen} onClose={() => { setIsFieldModalOpen(false); setEditingField(null); }} categoryName={category} fieldToEdit={editingField} />
-      <StatusSettingsModal isOpen={isStatusModalOpen} onClose={() => setIsStatusModalOpen(false)} options={statusOptions} colorMap={statusColors} onSave={saveStatusConfig} />
+      <StatusSettingsModal
+        isOpen={isStatusModalOpen}
+        onClose={() => setIsStatusModalOpen(false)}
+        options={statusOptions}
+        colorMap={statusColors}
+        onSave={saveStatusConfig}
+      />
+
+      <ColumnCalcMenu
+        anchor={calcMenu ? { x: calcMenu.x, y: calcMenu.y } : null}
+        kind={calcMenu?.kind || 'text'}
+        current={(calcMenu && calcConfig[calcMenu.columnKey]) || 'none'}
+        onSelect={(key) => {
+          if (calcMenu) setCalc(calcMenu.columnKey, key);
+        }}
+        onClose={() => setCalcMenu(null)}
+      />
     </>
   );
 }

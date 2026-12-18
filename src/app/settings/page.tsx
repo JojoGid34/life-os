@@ -83,6 +83,13 @@ export default function SettingsPage() {
 
   const handleConnect = () => { window.location.href = '/api/auth/google'; };
 
+  // 🔥 Fungsi ini yang tadinya hilang
+  const handleCustomColor = (hex: string) => {
+    setCustomColor(hex);
+    applyAccent(hex);
+    setActivePreset('custom');
+  };
+
   const handleDisconnect = async () => {
     if (!confirm('Putuskan koneksi Google Calendar?')) return;
     setIsDisconnecting(true);
@@ -169,22 +176,47 @@ export default function SettingsPage() {
                 <p className="text-xs text-zinc-500 mt-2">Aktif: <span className="font-mono">{activePreset === 'custom' ? customColor : activePreset}</span></p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-zinc-300 mb-2">Custom Color</label>
-                <div className="flex items-center gap-3">
-                  <input type="color" value={customColor}
-                    onChange={(e) => { setCustomColor(e.target.value); applyAccent(e.target.value); setActivePreset('custom'); }}
-                    className="w-14 h-12 rounded-xl border border-[#27272A] cursor-pointer bg-transparent" />
-                  <input type="text" value={customColor}
-                    onChange={(e) => {
-                      const v = e.target.value; setCustomColor(v);
-                      if (/^#[0-9a-fA-F]{6}$/.test(v)) { applyAccent(v); setActivePreset('custom'); }
-                    }}
-                    className="flex-1 bg-[#18181C] border border-[#27272A] rounded-xl px-4 py-2.5 text-sm text-white font-mono focus:outline-none focus:border-blue-500"
-                    placeholder="#3b82f6" />
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-sm font-medium text-zinc-300">Custom Color</label>
                   {activePreset === 'custom' && (
-                    <span className="text-[10px] font-mono px-2 py-1 bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded">Aktif</span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded">
+                      Aktif
+                    </span>
                   )}
                 </div>
+
+                <div className="flex items-center gap-2">
+                  <label
+                    className="relative w-11 h-11 rounded-xl border border-[#27272A] cursor-pointer overflow-hidden shrink-0 transition-transform active:scale-95 hover:border-zinc-500"
+                    style={{ backgroundColor: customColor }}
+                    title="Klik untuk pilih warna"
+                  >
+                    <input
+                      type="color"
+                      value={customColor}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setCustomColor(v);
+                        handleCustomColor(v);
+                      }}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                    <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-white/10" />
+                  </label>
+
+                  <input
+                    type="text"
+                    value={customColor}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setCustomColor(v);
+                      if (/^#[0-9a-fA-F]{6}$/.test(v)) handleCustomColor(v);
+                    }}
+                    className="flex-1 min-w-0 h-11 bg-[#18181C] border border-[#27272A] rounded-xl px-4 text-sm text-white font-mono focus:outline-none focus:border-blue-500"
+                    placeholder="#3b82f6"
+                  />
+                </div>
+
                 <p className="text-xs text-zinc-500 mt-2">Warna aksen + glow background ikut warna custom ini.</p>
               </div>
             </div>

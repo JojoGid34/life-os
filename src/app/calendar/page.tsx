@@ -175,7 +175,7 @@ export default function CalendarPage() {
 
   return (
     <AppLayout>
-      <div className="flex gap-6 h-[calc(100vh-160px)] md:h-[calc(100vh-100px)] min-h-[480px]">
+      <div className="flex gap-6 h-[calc(100vh-88px)] md:h-[calc(100vh-100px)] min-h-[480px]">
 
         {/* ================= INSPECTOR PANEL KIRI (COLLAPSIBLE) ================= */}
         {inspectorOpen && (
@@ -358,35 +358,35 @@ export default function CalendarPage() {
         {/* ================= MAIN CALENDAR AREA ================= */}
         <div className="flex-1 flex flex-col min-w-0 bg-[#121215] border border-[#27272A] rounded-2xl overflow-hidden">
           {/* Header */}
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 p-4 border-b border-[#27272A] shrink-0">
-            <div className="flex items-center gap-4">
-              <div>
-                <h2 className="text-lg font-bold text-white">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-4 border-b border-[#27272A] shrink-0">
+            <div className="flex items-center gap-3 md:gap-4 w-full md:w-auto">
+              <div className="min-w-0">
+                <h2 className="text-base md:text-lg font-bold text-white whitespace-nowrap overflow-hidden text-ellipsis">
                   {view === 'week'
-                    ? `${visibleDays[0].toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} – ${visibleDays[6].toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`
+                    ? `${visibleDays[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${visibleDays[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
                     : view === '3-day'
                     ? `${visibleDays[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${visibleDays[2].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
-                    : visibleDays[0].toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                    : visibleDays[0].toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
                 </h2>
                 <p className="text-[10px] text-zinc-500 font-mono mt-0.5">
                   {visibleDays[0].getFullYear()} / 24H VIEW
                 </p>
               </div>
 
-              <div className="flex items-center bg-[#18181C] border border-[#27272A] rounded-lg overflow-hidden">
-                <button onClick={goPrev} className="px-2 py-1.5 hover:bg-[#27272A] text-zinc-400 border-r border-[#27272A]">
-                  <ChevronLeft className="w-4 h-4" />
+              <div className="flex items-center bg-[#18181C] border border-[#27272A] rounded-lg overflow-hidden shrink-0">
+                <button onClick={goPrev} className="px-1.5 md:px-2 py-1 md:py-1.5 hover:bg-[#27272A] text-zinc-400 border-r border-[#27272A]">
+                  <ChevronLeft className="w-3.5 h-3.5 md:w-4 md:h-4" />
                 </button>
-                <button onClick={goToday} className="px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-[#27272A]">
+                <button onClick={goToday} className="px-2 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-medium text-zinc-300 hover:bg-[#27272A]">
                   Today
                 </button>
-                <button onClick={goNext} className="px-2 py-1.5 hover:bg-[#27272A] text-zinc-400 border-l border-[#27272A]">
-                  <ChevronRight className="w-4 h-4" />
+                <button onClick={goNext} className="px-1.5 md:px-2 py-1 md:py-1.5 hover:bg-[#27272A] text-zinc-400 border-l border-[#27272A]">
+                  <ChevronRight className="w-3.5 h-3.5 md:w-4 md:h-4" />
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2.5 flex-wrap">
               {/* Toggle inspector panel */}
               <button
                 onClick={() => setInspectorOpen((o) => !o)}
@@ -402,7 +402,7 @@ export default function CalendarPage() {
                   <button
                     key={v}
                     onClick={() => setView(v)}
-                    className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors ${
+                    className={`px-2 md:px-3 py-1 text-[11px] md:text-xs font-medium rounded-lg transition-colors ${
                       view === v
                         ? 'bg-blue-600/20 text-blue-300 border border-blue-500/30'
                         : 'text-zinc-400 hover:text-zinc-200'
@@ -415,7 +415,7 @@ export default function CalendarPage() {
 
               <button
                 onClick={() => setShowTodos((s) => !s)}
-                className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors flex items-center gap-1.5 ${
+                className={`px-2.5 md:px-3 py-1.5 md:py-2 rounded-xl text-[11px] md:text-xs font-medium border transition-colors flex items-center gap-1.5 ${
                   showTodos
                     ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
                     : 'bg-[#18181C] border-[#27272A] text-zinc-400'
@@ -427,7 +427,7 @@ export default function CalendarPage() {
 
               <button
                 onClick={() => setIsModalOpen(true)}
-                className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium px-4 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-[0_0_15px_rgba(59,130,246,0.3)]"
+                className="bg-blue-600 hover:bg-blue-500 text-white text-[11px] md:text-xs font-medium px-3 md:px-4 py-1.5 md:py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-[0_0_15px_rgba(59,130,246,0.3)]"
               >
                 <Plus className="w-4 h-4" /> Add Event
               </button>
@@ -439,17 +439,17 @@ export default function CalendarPage() {
             <div className="min-w-[700px] flex flex-col relative" style={{ height: `${HOURS * PIXELS_PER_HOUR + 60}px` }}>
               {/* Sticky Header Tanggal */}
               <div className="flex border-b border-[#27272A] sticky top-0 bg-[#121215] z-30">
-                <div className="w-16 shrink-0 border-r border-[#27272A] bg-[#121215]" />
+                <div className="w-12 md:w-16 shrink-0 border-r border-[#27272A] bg-[#121215]" />
                 {visibleDays.map((day, i) => {
                   const isToday = day.toDateString() === todayStr;
                   return (
-                    <div key={i} className="flex-1 text-center py-2.5 border-r border-[#27272A]">
-                      <p className="text-[10px] text-zinc-500 font-mono mb-1">
+                    <div key={i} className="flex-1 text-center py-2 md:py-2.5 border-r border-[#27272A]">
+                      <p className="text-[9px] md:text-[10px] text-zinc-500 font-mono mb-0.5 md:mb-1">
                         {day.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}
                       </p>
                       <div className="flex justify-center">
                         <span
-                          className={`w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold font-mono ${
+                          className={`w-6 h-6 md:w-7 md:h-7 flex items-center justify-center rounded-full text-xs md:text-sm font-bold font-mono ${
                             isToday
                               ? 'bg-blue-500 text-white shadow-[0_0_10px_rgba(59,130,246,0.5)]'
                               : 'text-zinc-200'
@@ -465,8 +465,8 @@ export default function CalendarPage() {
 
               {/* Baris All-Day */}
               <div className="flex border-b border-[#27272A] sticky top-[57px] bg-[#121215] z-20 min-h-[42px]">
-                <div className="w-16 shrink-0 border-r border-[#27272A] flex items-center justify-end pr-2">
-                  <span className="text-[9px] font-bold text-zinc-500 font-mono">ALL-DAY</span>
+                <div className="w-12 md:w-16 shrink-0 border-r border-[#27272A] flex items-center justify-end pr-1 md:pr-2">
+                  <span className="text-[8px] md:text-[9px] font-bold text-zinc-500 font-mono">ALL-DAY</span>
                 </div>
                 {visibleDays.map((day, colIndex) => {
                   const dayAllDay = allDayEvents.filter((e) => isSameDay(new Date(e.start_time!), day));
@@ -490,10 +490,10 @@ export default function CalendarPage() {
               {/* Grid 24 Jam */}
               <div className="flex flex-1 relative">
                 {/* Kolom Label Jam */}
-                <div className="w-16 shrink-0 border-r border-[#27272A] bg-[#121215] z-10">
+                <div className="w-12 md:w-16 shrink-0 border-r border-[#27272A] bg-[#121215] z-10">
                   {Array.from({ length: HOURS }).map((_, i) => (
                     <div key={i} className="relative" style={{ height: PIXELS_PER_HOUR }}>
-                      <span className="absolute -top-2 right-2 text-[10px] text-zinc-500 font-mono">
+                      <span className="absolute -top-1.5 md:-top-2 right-2 text-[9px] md:text-[10px] text-zinc-500 font-mono">
                         {String(i).padStart(2, '0')}:00
                       </span>
                     </div>
@@ -630,7 +630,7 @@ export default function CalendarPage() {
                     className="absolute left-0 right-0 z-20 flex items-center pointer-events-none"
                     style={{ top: `${nowTop}px` }}
                   >
-                    <div className="w-16 flex justify-end pr-1">
+                    <div className="w-12 md:w-16 flex justify-end pr-0.5 md:pr-1">
                       <span className="text-[9px] font-bold bg-blue-500 text-white px-1.5 py-0.5 rounded-full font-mono shadow-[0_0_10px_rgba(59,130,246,0.6)]">
                         {nowLabel}
                       </span>
